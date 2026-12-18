@@ -1,7 +1,13 @@
 export const profile = {
   name: "Trishit Bhowmik",
   first: "Trishit",
-  role: "Full stack engineer",
+  role: "Software Development Engineer",
+  focus: "backend systems, full-stack applications, and AI-powered workflows",
+  resume: "/resume",
+  bio: [
+    "I enjoy turning messy ideas into reliable products. Most of my projects start with a question like “how does a judge run code safely?” and end with a working system I can point at.",
+    "Off the keyboard I lift, ride motorbikes, dive under the sea, and collect stories worth telling.",
+  ],
   location: "Kolkata, India",
   email: "trishit456@gmail.com",
   avatar: "/ProfileImage.png",
@@ -12,6 +18,14 @@ export const profile = {
   },
 };
 
+export const sections = [
+  { id: "work", title: "Experience" },
+  { id: "projects", title: "Projects" },
+  { id: "stack", title: "Tech Stack" },
+  { id: "about", title: "About" },
+  { id: "contact", title: "Contact" },
+] as const;
+
 export type Experience = {
   company: string;
   role: string;
@@ -19,6 +33,7 @@ export type Experience = {
   current?: boolean;
   logo: string;
   summary: string;
+  stack: string[];
   link?: string;
 };
 
@@ -31,6 +46,7 @@ export const experiences: Experience[] = [
     logo: "/kreatrai.avif",
     summary:
       "Shipping AI product features across the stack, from model integrations and background jobs to the interface people use.",
+    stack: ["Model integrations", "Background jobs", "Full-stack development"],
   },
   {
     company: "Roamio",
@@ -39,11 +55,15 @@ export const experiences: Experience[] = [
     logo: "/roamioworld_logo.jpg",
     summary:
       "Built and deployed the core web platform with React, Tailwind CSS and Redux. Integrated the Gemini API for AI trip features and Razorpay for payments.",
+    stack: ["React", "Tailwind CSS", "Redux", "Gemini API", "Razorpay"],
     link: "https://drive.google.com/drive/folders/1238LzrJGauB9LqwWhJ0JVJcc5H0EbKn0?usp=sharing",
   },
 ];
 
-export type FlowStep = { label: string; note: string };
+export type FlowStep = { label: string; note: string; parallel?: boolean };
+export type Tone = "yellow" | "blue" | "green" | "pink" | "lavender" | "orange";
+export type Motif = "queue" | "pair" | "flight" | "ride" | "workflow" | "exchange" | "api";
+export type Cover = { src: string; tone: Tone; motif: Motif };
 
 export type Project = {
   slug: string;
@@ -55,6 +75,7 @@ export type Project = {
   stack: string[];
   flow: FlowStep[];
   stores: string[];
+  cover?: Cover;
   repo?: string;
   live?: string;
 };
@@ -62,6 +83,7 @@ export type Project = {
 export const featured: Project[] = [
   {
     slug: "algoquest",
+    cover: { src: "/ink/queue.svg", tone: "yellow", motif: "queue" },
     name: "AlgoQuest",
     kind: "Code execution platform",
     headline: "Runs untrusted code without trusting it.",
@@ -74,17 +96,18 @@ export const featured: Project[] = [
     ],
     stack: ["Next.js", "Node.js", "Dockerode", "BullMQ", "Redis", "MongoDB"],
     flow: [
-      { label: "submission api", note: "202 accepted" },
-      { label: "bullmq queue", note: "evaluate" },
-      { label: "evaluator worker", note: "pulls job" },
-      { label: "docker sandbox", note: "--network none" },
-      { label: "leaderboard", note: "zadd score" },
+      { label: "Submission API", note: "202 accepted" },
+      { label: "BullMQ queue", note: "evaluate" },
+      { label: "Evaluator worker", note: "pulls job" },
+      { label: "Docker sandbox", note: "--network none" },
+      { label: "Leaderboard", note: "zadd score" },
     ],
     stores: ["MongoDB", "Redis ZSET"],
     repo: "https://github.com/trishit78/algoquest",
   },
   {
-    slug: "code-together",
+    slug: "codepair",
+    cover: { src: "/ink/pair.svg", tone: "lavender", motif: "pair" },
     name: "Code Together",
     kind: "Realtime collaboration",
     headline: "Two cursors, one document, zero merge conflicts.",
@@ -97,11 +120,11 @@ export const featured: Project[] = [
     ],
     stack: ["Next.js 16", "Node.js", "Yjs", "LiveKit", "MongoDB", "Monaco"],
     flow: [
-      { label: "monaco editor", note: "local edit" },
-      { label: "yjs document", note: "crdt update" },
-      { label: "websocket server", note: "broadcast" },
-      { label: "peer editor", note: "converges" },
-      { label: "livekit room", note: "video + audio" },
+      { label: "Monaco editor", note: "local edit" },
+      { label: "Yjs document", note: "crdt update" },
+      { label: "WebSocket server", note: "broadcast" },
+      { label: "Peer editor", note: "converges" },
+      { label: "LiveKit room", note: "video + audio", parallel: true },
     ],
     stores: ["MongoDB", "Y.Doc"],
     repo: "https://github.com/trishit78/p2p-program",
@@ -109,6 +132,7 @@ export const featured: Project[] = [
   },
   {
     slug: "skybroker",
+    cover: { src: "/ink/flight.svg", tone: "pink", motif: "flight" },
     name: "SkyBroker",
     kind: "Microservices booking",
     headline: "Flight bookings that never charge twice.",
@@ -121,17 +145,18 @@ export const featured: Project[] = [
     ],
     stack: ["Next.js 16", "Express", "Prisma", "BullMQ", "Prometheus", "Grafana"],
     flow: [
-      { label: "api gateway", note: "jwt verified" },
-      { label: "booking service", note: "seat hold" },
-      { label: "payment", note: "idempotency key" },
-      { label: "notification queue", note: "booking.confirmed" },
-      { label: "metrics", note: "/metrics scraped" },
+      { label: "API gateway", note: "jwt verified" },
+      { label: "Booking service", note: "seat hold" },
+      { label: "Payment", note: "idempotency key" },
+      { label: "Notification queue", note: "booking.confirmed" },
+      { label: "Metrics", note: "/metrics scraped", parallel: true },
     ],
     stores: ["MySQL via Prisma", "Redis"],
     repo: "https://github.com/trishit78/flights",
   },
   {
-    slug: "uber",
+    slug: "rideflow",
+    cover: { src: "/ink/ride.svg", tone: "green", motif: "ride" },
     name: "Ride matching",
     kind: "Realtime geo matching",
     headline: "Finds the nearest driver while everyone is moving.",
@@ -144,17 +169,18 @@ export const featured: Project[] = [
     ],
     stack: ["React 19", "Express", "Redis GEO", "Socket.io", "MongoDB", "Maps API"],
     flow: [
-      { label: "driver app", note: "location ping" },
-      { label: "socket gateway", note: "every few secs" },
-      { label: "redis geo", note: "geoadd" },
-      { label: "matcher", note: "georadius 3km" },
-      { label: "rider app", note: "driver assigned" },
+      { label: "Driver app", note: "location ping" },
+      { label: "Socket gateway", note: "every few secs" },
+      { label: "Redis GEO", note: "geoadd" },
+      { label: "Matcher", note: "georadius 3km" },
+      { label: "Rider app", note: "driver assigned" },
     ],
     stores: ["MongoDB", "Redis GEO"],
     repo: "https://github.com/trishit78/uber",
   },
   {
     slug: "zaply",
+    cover: { src: "/ink/workflow.svg", tone: "orange", motif: "workflow" },
     name: "Zaply",
     kind: "Workflow automation",
     headline: "Wire up AI pipelines by dragging boxes.",
@@ -167,11 +193,11 @@ export const featured: Project[] = [
     ],
     stack: ["Next.js 16", "TypeScript", "ReactFlow", "Zustand", "OpenAI"],
     flow: [
-      { label: "webhook trigger", note: "POST /hook" },
-      { label: "ai extractor", note: "gpt-4o" },
-      { label: "transform", note: "map fields" },
-      { label: "http request", note: "200 ok" },
-      { label: "run log", note: "4 nodes done" },
+      { label: "Webhook trigger", note: "POST /hook" },
+      { label: "AI extractor", note: "gpt-4o" },
+      { label: "Transform", note: "map fields" },
+      { label: "HTTP request", note: "200 ok" },
+      { label: "Run log", note: "4 nodes done" },
     ],
     stores: ["Workflow JSON", "Zustand"],
     repo: "https://github.com/trishit78/Zaply",
@@ -179,6 +205,7 @@ export const featured: Project[] = [
   },
   {
     slug: "cex",
+    cover: { src: "/ink/exchange.svg", tone: "blue", motif: "exchange" },
     name: "CEX Engine",
     kind: "Exchange infrastructure",
     headline: "An order book that matches in memory.",
@@ -191,17 +218,19 @@ export const featured: Project[] = [
     ],
     stack: ["Node.js", "TypeScript", "Redis", "TimescaleDB", "WebSocket", "Docker"],
     flow: [
-      { label: "order api", note: "limit buy" },
-      { label: "redis queue", note: "lpush order" },
-      { label: "matching engine", note: "book crossed" },
-      { label: "pub/sub", note: "trade event" },
-      { label: "ws + timescale", note: "fill + candle" },
+      { label: "Order API", note: "limit buy" },
+      { label: "Redis queue", note: "lpush order" },
+      { label: "Matching engine", note: "book crossed" },
+      { label: "Pub/sub", note: "trade event" },
+      { label: "WebSocket + Timescale", note: "fill + candle" },
     ],
     stores: ["TimescaleDB", "Redis"],
   },
 ];
 
 export type SideProject = {
+  slug: string;
+  cover?: Cover;
   name: string;
   blurb: string;
   tags: string[];
@@ -211,6 +240,8 @@ export type SideProject = {
 
 export const workshop: SideProject[] = [
   {
+    slug: "api-box",
+    cover: { src: "/ink/api.svg", tone: "blue", motif: "api" },
     name: "API Box",
     blurb: "An API client with workspaces, collections and a Monaco request editor.",
     tags: ["Next.js 16", "Prisma"],
@@ -218,40 +249,47 @@ export const workshop: SideProject[] = [
     live: "https://api-box-delta.vercel.app",
   },
   {
+    slug: "lsmdb",
     name: "LSMDB",
     blurb: "A key value store in Go built on an LSM tree, with a WAL and level compaction.",
     tags: ["Go", "Storage"],
     repo: "https://github.com/trishit78/lsm-db",
   },
   {
+    slug: "repochat",
     name: "RepoChat",
     blurb: "Connect a GitHub repo, get commit summaries and ask questions about the code.",
     tags: ["tRPC", "Embeddings"],
     repo: "https://github.com/trishit78/RepoChat",
   },
   {
+    slug: "exness",
     name: "Exness clone",
     blurb: "CFD trading with live Binance prices, leverage and automatic liquidation.",
     tags: ["Redis pub/sub", "TimescaleDB"],
   },
   {
+    slug: "code-sandbox",
     name: "Code Sandbox",
     blurb: "A cloud IDE that scaffolds React apps with a Docker backed terminal and live preview.",
     tags: ["Dockerode", "xterm.js"],
   },
   {
+    slug: "voicetone",
     name: "VoiceTone",
     blurb: "Record your voice and hear it read back in a chosen emotional tone.",
     tags: ["FastAPI", "Whisper"],
     repo: "https://github.com/trishit78/speech-to-speech",
   },
   {
+    slug: "carepulse",
     name: "CarePulse",
     blurb: "Telemedicine with a Telegram booking bot and in browser video consults.",
     tags: ["WebRTC", "Telegram"],
     repo: "https://github.com/trishit78/carepulse",
   },
   {
+    slug: "monitoring",
     name: "Monitoring",
     blurb: "A Prometheus and Grafana setup for watching Node services in production.",
     tags: ["Prometheus", "Grafana"],
@@ -266,13 +304,15 @@ export const stack: { group: string; items: string[] }[] = [
     items: ["Node.js", "Express", "BullMQ", "Socket.io", "WebSockets", "Prisma", "tRPC"],
   },
   {
-    group: "Data",
+    group: "Databases",
     items: ["PostgreSQL", "TimescaleDB", "MongoDB", "MySQL", "Redis"],
   },
   {
-    group: "Infra",
-    items: ["Docker", "Prometheus", "Grafana", "GitHub Actions", "Vercel"],
+    group: "Infrastructure",
+    items: ["Docker", "Prometheus", "Grafana"],
   },
+  { group: "Cloud", items: ["Vercel"] },
+  { group: "Developer tools", items: ["GitHub Actions"] },
   {
     group: "Frontend",
     items: ["React", "Next.js", "Tailwind CSS", "Zustand", "ReactFlow"],
@@ -318,4 +358,17 @@ export const education = [
     period: "2006 to 2019",
     grade: "87.14%",
   },
+];
+
+export type PortfolioProject = Pick<Project, "slug" | "name" | "kind" | "summary" | "stack" | "cover" | "repo" | "live"> &
+  Partial<Pick<Project, "headline" | "points" | "flow" | "stores">>;
+
+export const projects: PortfolioProject[] = [
+  ...featured,
+  ...workshop.map(({ blurb, tags, ...project }) => ({
+    ...project,
+    kind: "Workshop",
+    summary: blurb,
+    stack: tags,
+  })),
 ];

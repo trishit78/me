@@ -1,0 +1,61 @@
+---
+status: draft
+---
+
+## Why I built this
+
+AlgoQuest is a programming judge built as a set of microservices. A submission needs to run against hidden test cases, produce a verdict, and contribute to a leaderboard. The system treats accepting the submission and evaluating it as separate steps, since evaluation requires launching a container and running the submitted program.
+
+<DocCallout variant="info" title="What this walkthrough covers">
+
+This draft follows a submission through the API, queue, evaluator, Docker sandbox, and leaderboard. It focuses on behavior described in the portfolio.
+
+</DocCallout>
+
+## What a submission does
+
+<SystemDiagram project="algoquest" wide />
+
+1. The submission API accepts the request and queues evaluation.
+2. BullMQ holds the job until an evaluator worker pulls it.
+3. The worker uses a disposable Docker container to run the code against hidden test cases.
+4. The judge produces a verdict. The leaderboard uses Redis sorted sets to maintain scores.
+
+### API acknowledgement
+
+The first response acknowledges that evaluation has been scheduled. The verdict belongs to the evaluation step.
+
+```http
+HTTP/1.1 202 Accepted
+```
+
+<DocToggle title="Why a queue sits between the API and evaluator">
+
+The queue keeps container execution out of the request handler. A worker can process the evaluation after the API acknowledges the submission. That boundary also gives the API and evaluator separate responsibilities when tracing a request.
+
+</DocToggle>
+
+## Where state lives
+
+| Component | Responsibility in the submission flow |
+| --- | --- |
+| BullMQ | Queues evaluation jobs |
+| Docker container | Runs a single submission against test cases |
+| Redis sorted sets | Store leaderboard scores in sorted order |
+| MongoDB | Project datastore |
+
+## Sandbox constraints
+
+The execution container runs with networking disabled and a memory cap. The worker discards the container after the run. Those choices limit what a submitted program can reach and how much memory it can use during evaluation.
+
+<DocCallout variant="note" title="Scope">
+
+This page describes the listed execution constraints. Details about host isolation, how limits are configured, and operational protections belong in a separate security review.
+
+</DocCallout>
+
+## The problem page
+
+<DocImage src="/algoquest.png" alt="AlgoQuest problem page showing a prompt, test cases, and a code editor" width={1909} height={979} wide caption="An AlgoQuest problem with the prompt and test cases beside the editor." />
+
+<DocBookmark href="https://github.com/trishit78/algoquest" title="AlgoQuest on GitHub" description="Source for the programming judge." />

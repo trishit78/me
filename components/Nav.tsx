@@ -1,163 +1,48 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
-import { ArrowUpRight as ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr";
+import Image from "next/image";
+import { useEffect, useRef } from "react";
+import { ArrowUpRight, GithubLogo, List, X } from "@phosphor-icons/react/dist/ssr";
+import { profile, sections } from "@/data/content";
 import { ThemeToggle } from "./ThemeToggle";
-import { profile } from "@/data/content";
-
-const links = [
-  { href: "#work", label: "Work" },
-  { href: "#projects", label: "Projects" },
-  { href: "#stack", label: "Stack" },
-  { href: "#about", label: "About" },
-];
 
 export function Nav() {
-  const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState<string>("");
+  const header = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
 
-  // Pill background appears after the first scroll.
   useEffect(() => {
-    let ticking = false;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        setScrolled(window.scrollY > 12);
-        ticking = false;
-      });
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    const update = () => header.current?.toggleAttribute("data-scrolled", window.scrollY > 4);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
   }, []);
 
-  // Highlight the section in view.
-  useEffect(() => {
-    const sections = ["#top", ...links.map((l) => l.href), "#contact"]
-      .map((href) => document.querySelector(href))
-      .filter((el): el is Element => Boolean(el));
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) setActive(`#${e.target.id}`);
-        });
-      },
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
-    sections.forEach((s) => io.observe(s));
-    return () => io.disconnect();
-  }, []);
-
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  const links = () => sections.map(({ id, title }) => (
+    <li key={id}><a href={`#${id}`} onClick={() => { if (menu.current) menu.current.open = false; }}>{title}</a></li>
+  ));
 
   return (
-    <header className="fixed inset-x-0 top-0 z-[60]">
-      <div className="mx-auto max-w-6xl px-4 py-4 md:px-6">
-        <nav
-          aria-label="Primary"
-          className="relative flex items-center justify-between rounded-full px-3 py-2"
-        >
-          <div
-            aria-hidden
-            className={`absolute inset-0 rounded-full border border-line/70 bg-[var(--nav-bg)] shadow-[0_4px_24px_#0000000f] backdrop-blur-md transition-opacity duration-300 ease-out-soft ${
-              scrolled || open ? "opacity-100" : "opacity-0"
-            }`}
-          />
-
-          <a href="#top" className="relative flex items-center gap-2 pl-2" aria-label="Back to top">
-            <span className="grid size-7 place-items-center rounded-full bg-foreground font-serif text-sm text-background">
-              t
-            </span>
-            <span className="text-base tracking-tight">{profile.first}</span>
-          </a>
-
-          <ul className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-8 text-sm lg:flex">
-            {links.map((l) => (
-              <li key={l.href}>
-                <a
-                  href={l.href}
-                  aria-current={active === l.href ? "location" : undefined}
-                  className={`relative block py-2 transition-colors duration-300 ease-out-soft hover:text-foreground ${
-                    active === l.href ? "text-foreground" : "text-muted"
-                  }`}
-                >
-                  {l.label}
-                  <span
-                    aria-hidden
-                    className={`absolute -bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-accent transition-[opacity,transform] duration-500 ease-out-soft ${
-                      active === l.href ? "scale-100 opacity-100" : "scale-0 opacity-0"
-                    }`}
-                  />
-                </a>
-              </li>
-            ))}
-          </ul>
-
-          <div className="relative flex items-center gap-2">
-            <ThemeToggle />
-            <a href="#contact" className="btn btn-primary btn-sm hidden lg:inline-flex">
-              Get in touch
-            </a>
-            <button
-              type="button"
-              className="grid size-9 place-items-center rounded-full lg:hidden"
-              aria-expanded={open}
-              aria-controls="mobile-menu"
-              aria-label={open ? "Close menu" : "Open menu"}
-              onClick={() => setOpen((v) => !v)}
-            >
-              <span className="relative block h-3 w-4">
-                <span
-                  className={`absolute left-0 h-px w-4 bg-foreground transition-transform duration-500 ease-out-soft ${
-                    open ? "top-1.5 rotate-45" : "top-0.5"
-                  }`}
-                />
-                <span
-                  className={`absolute left-0 h-px w-4 bg-foreground transition-transform duration-500 ease-out-soft ${
-                    open ? "top-1.5 -rotate-45" : "top-2.5"
-                  }`}
-                />
-              </span>
-            </button>
-          </div>
-        </nav>
-      </div>
-
-      {/* Mobile menu */}
-      <div
-        id="mobile-menu"
-        data-open={open}
-        inert={!open}
-        className={`fixed inset-0 -z-10 bg-background/95 backdrop-blur-xl transition-opacity duration-500 ease-out-soft lg:hidden ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-      >
-        <ul className="flex h-full flex-col justify-center gap-2 px-6">
-          {[...links, { href: "#contact", label: "Contact" }].map((l, i) => (
-            <li
-              key={l.href}
-              className="menu-link"
-              style={{ transitionDelay: open ? `${i * 60}ms` : "0ms" } as CSSProperties}
-            >
-              <a
-                href={l.href}
-                onClick={() => setOpen(false)}
-                className="heading-2 flex items-center justify-between py-2 text-4xl"
-              >
-                {l.label}
-                <ArrowUpRightIcon size={24} className="text-subtle" />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <header className="site-header" ref={header}>
+      <nav aria-label="Primary" className="shell nav-inner">
+        <a href="#top" className="wordmark" aria-label={`${profile.name}, back to top`}>
+          <Image src="/ink/mark.svg" alt="" width={38} height={38} />
+          <span>{profile.name}</span>
+        </a>
+        <ul className="nav-links">{links()}</ul>
+        <div className="nav-actions">
+          <a href={profile.socials.github} className="icon-button nav-github" aria-label="GitHub" title="GitHub"><GithubLogo size={20} /></a>
+          <ThemeToggle />
+          <a className="button button-primary nav-resume" href={profile.resume}>Résumé <ArrowUpRight size={14} /></a>
+          <details className="mobile-menu" ref={menu} onKeyDown={event => {
+            if (event.key !== "Escape" || !menu.current?.open) return;
+            menu.current.open = false;
+            menu.current.querySelector("summary")?.focus();
+          }}>
+            <summary className="icon-button" aria-label="Navigation menu"><List size={22} /><X size={22} /></summary>
+            <ul>{links()}</ul>
+          </details>
+        </div>
+      </nav>
     </header>
   );
 }
