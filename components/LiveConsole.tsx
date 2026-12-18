@@ -1,74 +1,84 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, type CSSProperties, type PointerEvent } from "react";
+import { ArrowClockwise, BracketsCurly, Cube, ListBullets, TerminalWindow, Trophy } from "@phosphor-icons/react/dist/ssr";
+import type { FlowStep } from "@/data/content";
+import { useTrace } from "./useTrace";
 
-type Line = { t: string; tag: string; msg: string; tone?: "ok" | "accent" | "muted" };
-
-const LINES: Line[] = [
-  { t: "14:02:07.118", tag: "api", msg: "POST /submissions  202  17ms", tone: "muted" },
-  { t: "14:02:07.121", tag: "queue", msg: "enqueued evaluate#4821", tone: "muted" },
-  { t: "14:02:07.164", tag: "worker", msg: "picked job 4821  attempt 1", tone: "muted" },
-  { t: "14:02:07.402", tag: "docker", msg: "run node:20  --network none  256m", tone: "accent" },
-  { t: "14:02:08.937", tag: "judge", msg: "13/13 test cases passed", tone: "ok" },
-  { t: "14:02:08.941", tag: "redis", msg: "zadd leaderboard 1430 trishit", tone: "muted" },
-  { t: "14:02:08.953", tag: "ws", msg: "pushed verdict to 3 clients", tone: "muted" },
+const nodes = [
+  { x: 25, y: 21, Icon: TerminalWindow },
+  { x: 75, y: 21, Icon: ListBullets },
+  { x: 75, y: 50, Icon: BracketsCurly },
+  { x: 25, y: 50, Icon: Cube },
+  { x: 50, y: 79, Icon: Trophy },
 ];
 
-export function LiveConsole() {
-  const [count, setCount] = useState(LINES.length);
+const paths = [
+  { line: "M140 69.3H420", arrow: "m276 65 5 4.3-5 4.3" },
+  { line: "M420 69.3V165", arrow: "m416 113 4 5 4-5" },
+  { line: "M420 165H140", arrow: "m284 161-5 4 5 4" },
+  { line: "M140 165V246Q140 260.7 155 260.7H280", arrow: "m178 256.7 5 4-5 4" },
+];
 
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setCount(0);
-    let n = 0;
-    const id = window.setInterval(() => {
-      n = n >= LINES.length + 4 ? 0 : n + 1;
-      setCount(Math.min(n, LINES.length));
-    }, 650);
-    return () => window.clearInterval(id);
-  }, []);
+export function LiveConsole({ flow }: { flow: FlowStep[] }) {
+  const [selected, setSelected] = useState<number>();
+  const [activeStep, setActiveStep] = useState(0);
+  const { ref, available, run, replay } = useTrace();
+  const currentIndex = selected ?? activeStep;
+  const current = flow[currentIndex];
+
+  function trackPointer(event: PointerEvent<HTMLDivElement>) {
+    if (!available || event.pointerType !== "mouse") return;
+    const board = event.currentTarget;
+    const bounds = board.getBoundingClientRect();
+    board.style.setProperty("--pointer-x", `${event.clientX - bounds.left}px`);
+    board.style.setProperty("--pointer-y", `${event.clientY - bounds.top}px`);
+  }
 
   return (
-    <div className="card overflow-hidden rounded-2xl text-left">
-      <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
-        <div className="flex items-center gap-2">
-          <span className="size-2.5 rounded-full bg-line-strong" />
-          <span className="size-2.5 rounded-full bg-line-strong" />
-          <span className="size-2.5 rounded-full bg-line-strong" />
-        </div>
-        <p className="font-mono text-xs text-subtle">algoquest · evaluator.log</p>
-        <span className="flex items-center gap-2 font-mono text-xs text-muted">
-          <span className="status-dot" aria-hidden />
-          live
-        </span>
-      </div>
-      <ol
-        className="min-h-[236px] space-y-2 px-4 py-4 font-mono text-[12.5px] leading-5 sm:text-[13px]"
-        aria-label="Example log of a code submission moving through the AlgoQuest pipeline"
-      >
-        {LINES.slice(0, count).map((l) => (
-          <li key={l.t} className="console-line flex gap-3 whitespace-nowrap">
-            <span className="hidden text-subtle tabular sm:inline">{l.t}</span>
-            <span className="w-12 shrink-0 text-subtle">{l.tag}</span>
-            <span
-              className={`truncate ${
-                l.tone === "ok"
-                  ? "text-ok"
-                  : l.tone === "accent"
-                    ? "text-accent-ink"
-                    : "text-foreground/80"
-              }`}
-            >
-              {l.msg}
-            </span>
-          </li>
-        ))}
-        {count < LINES.length && (
-          <li className="flex gap-3" aria-hidden>
-            <span className="inline-block h-4 w-2 animate-pulse bg-foreground/50" />
-          </li>
+    <figure className="trace hero-trace" ref={ref} aria-labelledby="hero-trace-title" data-inspecting={selected !== undefined}>
+      <div className="trace-heading">
+        <figcaption id="hero-trace-title"><span className="trace-dot" /> AlgoQuest <span className="trace-heading-divider">/</span> Submission trace</figcaption>
+        {available && (
+          <button type="button" className="icon-button replay" aria-label="Replay submission trace" title="Replay trace" onClick={() => { setSelected(undefined); setActiveStep(0); replay(); }}>
+            <ArrowClockwise size={16} />
+          </button>
         )}
-      </ol>
-    </div>
+      </div>
+      <div className="hero-trace-board" onPointerMove={trackPointer}>
+        <svg aria-hidden="true" className="hero-wires" viewBox="0 0 560 330" preserveAspectRatio="none">
+          <rect x="16" y="15" width="528" height="300" rx="8" className="wire-frame" />
+          <path d="M16 35V15h20m488 0h20v20M16 295v20h20m488 0h20v-20" className="wire-brackets" />
+          {paths.map(({ line, arrow }, index) => (
+            <g key={line}>
+              <path d={line} className="trace-wire" />
+              <path d={arrow} className="trace-arrow" />
+              <path key={run} d={line} pathLength="1" className="trace-packet" style={{ "--step": index } as CSSProperties} />
+            </g>
+          ))}
+        </svg>
+        <ol className="hero-nodes" key={run}>
+          {nodes.map(({ x, y, Icon }, index) => (
+            <li key={flow[index].label} style={{ "--x": `${x}%`, "--y": `${y}%`, "--step": index } as CSSProperties}>
+              <button
+                type="button"
+                className="hero-node trace-node"
+                aria-pressed={selected === index}
+                aria-describedby={selected === index ? "hero-trace-detail" : undefined}
+                onClick={() => setSelected(index)}
+                onAnimationStart={() => { if (available) setActiveStep(index); }}
+              >
+                <Icon size={18} aria-hidden />
+                <span>{flow[index].label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="hero-trace-detail" id="hero-trace-detail" aria-live={selected === undefined ? "off" : "polite"}>
+        <span className="trace-index">{String(currentIndex + 1).padStart(2, "0")} <span>/ {String(nodes.length).padStart(2, "0")}</span></span>
+        <p><strong>{current.note}</strong><span>{current.detail}</span></p>
+      </div>
+    </figure>
   );
 }

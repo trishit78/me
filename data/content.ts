@@ -1,7 +1,13 @@
 export const profile = {
   name: "Trishit Bhowmik",
   first: "Trishit",
-  role: "Full stack engineer",
+  role: "Software Development Engineer",
+  intro: "I build backend systems, full-stack applications, and AI workflows.",
+  resume: "/resume",
+  bio: [
+    "I enjoy turning messy ideas into reliable products. Most of my projects start with a question like “how does a judge run code safely?” and end with a working system I can point at.",
+    "Off the keyboard I lift, ride motorbikes, dive under the sea, and collect stories worth telling.",
+  ],
   location: "Kolkata, India",
   email: "trishit456@gmail.com",
   avatar: "/ProfileImage.png",
@@ -12,6 +18,15 @@ export const profile = {
   },
 };
 
+export const sections = {
+  top: "top",
+  work: "work",
+  projects: "projects",
+  stack: "stack",
+  about: "about",
+  contact: "contact",
+} as const;
+
 export type Experience = {
   company: string;
   role: string;
@@ -19,6 +34,7 @@ export type Experience = {
   current?: boolean;
   logo: string;
   summary: string;
+  stack: string[];
   link?: string;
 };
 
@@ -31,6 +47,7 @@ export const experiences: Experience[] = [
     logo: "/kreatrai.avif",
     summary:
       "Shipping AI product features across the stack, from model integrations and background jobs to the interface people use.",
+    stack: ["Model integrations", "Background jobs", "Full-stack development"],
   },
   {
     company: "Roamio",
@@ -39,11 +56,20 @@ export const experiences: Experience[] = [
     logo: "/roamioworld_logo.jpg",
     summary:
       "Built and deployed the core web platform with React, Tailwind CSS and Redux. Integrated the Gemini API for AI trip features and Razorpay for payments.",
+    stack: ["React", "Tailwind CSS", "Redux", "Gemini API", "Razorpay"],
     link: "https://drive.google.com/drive/folders/1238LzrJGauB9LqwWhJ0JVJcc5H0EbKn0?usp=sharing",
   },
 ];
 
-export type FlowStep = { label: string; note: string };
+export type FlowStep = {
+  label: string;
+  note: string;
+  /** A service that runs alongside the ordered request flow. */
+  parallel?: boolean;
+  detail?: string;
+};
+
+type Preview = { src: string; alt: string; width: number; height: number };
 
 export type Project = {
   slug: string;
@@ -55,6 +81,8 @@ export type Project = {
   stack: string[];
   flow: FlowStep[];
   stores: string[];
+  storeNotes?: Record<string, string>;
+  preview?: Preview & { lead?: boolean };
   repo?: string;
   live?: string;
 };
@@ -74,13 +102,15 @@ export const featured: Project[] = [
     ],
     stack: ["Next.js", "Node.js", "Dockerode", "BullMQ", "Redis", "MongoDB"],
     flow: [
-      { label: "submission api", note: "202 accepted" },
-      { label: "bullmq queue", note: "evaluate" },
-      { label: "evaluator worker", note: "pulls job" },
-      { label: "docker sandbox", note: "--network none" },
-      { label: "leaderboard", note: "zadd score" },
+      { label: "Submission API", note: "202 Accepted", detail: "Accepts a code submission and queues it for evaluation." },
+      { label: "BullMQ queue", note: "evaluate", detail: "Holds evaluation jobs so the API can respond before they finish." },
+      { label: "Evaluator worker", note: "pulls job", detail: "Picks up the queued submission and runs it against hidden test cases." },
+      { label: "Docker sandbox", note: "--network none", detail: "Executes the submission in a disposable container with capped memory and no networking." },
+      { label: "Leaderboard", note: "ZADD score", detail: "Updates the live leaderboard in a Redis sorted set." },
     ],
     stores: ["MongoDB", "Redis ZSET"],
+    storeNotes: { "Redis ZSET": "Leaderboard scores" },
+    preview: { src: "/algoquest.png", alt: "AlgoQuest problem statement, test cases, and code editor", width: 1909, height: 979 },
     repo: "https://github.com/trishit78/algoquest",
   },
   {
@@ -101,9 +131,11 @@ export const featured: Project[] = [
       { label: "yjs document", note: "crdt update" },
       { label: "websocket server", note: "broadcast" },
       { label: "peer editor", note: "converges" },
-      { label: "livekit room", note: "video + audio" },
+      { label: "LiveKit room", note: "video + audio", parallel: true, detail: "The LiveKit room handles audio and video alongside the editor sync." },
     ],
     stores: ["MongoDB", "Y.Doc"],
+    storeNotes: { "Y.Doc": "Shared editor state" },
+    preview: { src: "/pairProgram.png", alt: "Code Together landing screen with the join-room form and an editor preview", width: 2934, height: 1590, lead: true },
     repo: "https://github.com/trishit78/p2p-program",
     live: "https://pair-code-fe.vercel.app",
   },
@@ -125,9 +157,11 @@ export const featured: Project[] = [
       { label: "booking service", note: "seat hold" },
       { label: "payment", note: "idempotency key" },
       { label: "notification queue", note: "booking.confirmed" },
-      { label: "metrics", note: "/metrics scraped" },
+      { label: "Metrics", note: "/metrics scraped", parallel: true, detail: "Prometheus scrapes metrics per service for the Grafana dashboards." },
     ],
     stores: ["MySQL via Prisma", "Redis"],
+    storeNotes: { Redis: "BullMQ notifications" },
+    preview: { src: "/flights.png", alt: "SkyBroker flight search showing origin, destination, and departure fields", width: 985, height: 579 },
     repo: "https://github.com/trishit78/flights",
   },
   {
@@ -147,10 +181,12 @@ export const featured: Project[] = [
       { label: "driver app", note: "location ping" },
       { label: "socket gateway", note: "every few secs" },
       { label: "redis geo", note: "geoadd" },
-      { label: "matcher", note: "georadius 3km" },
+      { label: "Matcher", note: "GEO lookup on ride request", detail: "When a rider requests a trip, the matcher queries the latest indexed driver locations." },
       { label: "rider app", note: "driver assigned" },
     ],
     stores: ["MongoDB", "Redis GEO"],
+    storeNotes: { "Redis GEO": "Driver locations" },
+    preview: { src: "/uber.png", alt: "Ride matching development preview with a trip form and a map", width: 996, height: 622 },
     repo: "https://github.com/trishit78/uber",
   },
   {
@@ -174,6 +210,8 @@ export const featured: Project[] = [
       { label: "run log", note: "4 nodes done" },
     ],
     stores: ["Workflow JSON", "Zustand"],
+    storeNotes: { "Workflow JSON": "Saved graph definition", Zustand: "Canvas state" },
+    preview: { src: "/zaply.png", alt: "Zaply workflow canvas with trigger, AI, and HTTP action nodes", width: 1225, height: 673, lead: true },
     repo: "https://github.com/trishit78/Zaply",
     live: "https://zaply-eight.vercel.app",
   },
@@ -198,6 +236,7 @@ export const featured: Project[] = [
       { label: "ws + timescale", note: "fill + candle" },
     ],
     stores: ["TimescaleDB", "Redis"],
+    storeNotes: { TimescaleDB: "Candles and trade history", Redis: "Order queue and pub/sub" },
   },
 ];
 
@@ -205,6 +244,7 @@ export type SideProject = {
   name: string;
   blurb: string;
   tags: string[];
+  preview?: Preview;
   repo?: string;
   live?: string;
 };
@@ -233,6 +273,7 @@ export const workshop: SideProject[] = [
     name: "Exness clone",
     blurb: "CFD trading with live Binance prices, leverage and automatic liquidation.",
     tags: ["Redis pub/sub", "TimescaleDB"],
+    preview: { src: "/cfdExchange.jpeg", alt: "CFD exchange price chart", width: 280, height: 180 },
   },
   {
     name: "Code Sandbox",
@@ -266,17 +307,18 @@ export const stack: { group: string; items: string[] }[] = [
     items: ["Node.js", "Express", "BullMQ", "Socket.io", "WebSockets", "Prisma", "tRPC"],
   },
   {
-    group: "Data",
+    group: "Databases",
     items: ["PostgreSQL", "TimescaleDB", "MongoDB", "MySQL", "Redis"],
   },
   {
-    group: "Infra",
-    items: ["Docker", "Prometheus", "Grafana", "GitHub Actions", "Vercel"],
+    group: "Infrastructure",
+    items: ["Docker", "Prometheus", "Grafana"],
   },
   {
     group: "Frontend",
     items: ["React", "Next.js", "Tailwind CSS", "Zustand", "ReactFlow"],
   },
+  { group: "Cloud & CI", items: ["Vercel", "GitHub Actions"] },
 ];
 
 export const recognition = [

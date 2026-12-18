@@ -1,57 +1,74 @@
+"use client";
+
+import { useState, type CSSProperties } from "react";
+import { ArrowClockwise, Database, GitBranch, Info } from "@phosphor-icons/react/dist/ssr";
 import type { Project } from "@/data/content";
+import { useTrace } from "./useTrace";
 
-/** A small HTML rendered architecture view: steps joined by a travelling pulse. */
-export function SystemDiagram({ project }: { project: Project }) {
+type DiagramProject = Pick<Project, "slug" | "name" | "flow" | "stores" | "storeNotes">;
+
+export function SystemDiagram({ project }: { project: DiagramProject }) {
+  const [inspected, setInspected] = useState<number>();
+  const { ref, available, run, replay } = useTrace();
+
   return (
-    <figure
-      className="card rounded-3xl p-2"
-      aria-label={`${project.name} request flow: ${project.flow.map((s) => s.label).join(", then ")}`}
-    >
-      <div className="rounded-2xl bg-surface p-4 sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <p className="font-mono text-xs text-subtle">{project.slug} / request flow</p>
-          <span className="flex items-center gap-2 font-mono text-xs text-muted">
-            <span className="status-dot" aria-hidden />
-            healthy
-          </span>
-        </div>
+    <figure className="trace system-trace" ref={ref} aria-labelledby={`${project.slug}-trace`} data-inspecting={inspected !== undefined} onKeyDown={event => { if (event.key === "Escape") setInspected(undefined); }}>
+      <div className="trace-heading">
+        <figcaption id={`${project.slug}-trace`}><GitBranch size={15} aria-hidden /> System architecture</figcaption>
+        {available && (
+          <button type="button" className="icon-button replay" aria-label={`Replay ${project.name} request flow`} title="Replay request flow" onClick={() => { setInspected(undefined); replay(); }}>
+            <ArrowClockwise size={16} />
+          </button>
+        )}
+      </div>
+      <div className="system-body">
+        <ol className="system-steps" key={run}>
+          {project.flow.map((step, index) => {
+            const connected = index > 0 && !step.parallel;
+            const expanded = inspected === index;
+            const id = `${project.slug}-step-${index}`;
 
-        <ol>
-          {project.flow.map((step, i) => (
-            <li key={step.label}>
-              {i > 0 && (
-                <div
-                  className="flow-line"
-                  aria-hidden
-                  style={{ ["--d" as string]: `${i * 0.35}s` }}
-                />
-              )}
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-card font-mono text-xs text-muted tabular">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl border border-line bg-card px-3 py-2">
-                  <span className="truncate font-mono text-[13px] text-foreground">{step.label}</span>
-                  <span className="hidden shrink-0 font-mono text-xs text-subtle sm:inline">
-                    {step.note}
-                  </span>
-                </div>
-              </div>
-            </li>
-          ))}
+            return (
+              <li key={step.label} className="system-step" data-branch={step.parallel} style={{ "--step": index } as CSSProperties}>
+                {connected && (
+                  <svg aria-hidden="true" className="step-wire" viewBox="0 0 20 22">
+                    <path d="M10 0v22" className="trace-wire" />
+                    <path d="M7 9l3 3 3-3" className="trace-arrow" />
+                    <path d="M10 0v22" pathLength="1" className="trace-packet" />
+                  </svg>
+                )}
+                <span className="system-step-num" aria-hidden>{step.parallel ? <GitBranch size={13} /> : String(index + 1).padStart(2, "0")}</span>
+                <button
+                  className="system-node trace-node"
+                  type="button"
+                  onClick={() => setInspected(expanded ? undefined : index)}
+                  aria-expanded={expanded}
+                  aria-controls={id}
+                >
+                  <span className="system-node-label">{step.label}</span>
+                  <span className="system-node-note">{step.note}</span>
+                  <Info size={13} aria-hidden />
+                </button>
+                <p className="system-tooltip" id={id} hidden={!expanded}>
+                  {step.detail ?? (step.parallel ? `Parallel service · ${step.note}` : `${connected ? project.flow[index - 1].label + " → " : "Entry point · "}${step.note}`)}
+                </p>
+              </li>
+            );
+          })}
         </ol>
-
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="eyebrow mr-1">Stores</span>
-          {project.stores.map((s) => (
-            <span
-              key={s}
-              className="rounded-full border border-line bg-card px-3 py-1 font-mono text-xs text-muted"
-            >
-              {s}
-            </span>
-          ))}
-        </div>
+        {project.stores.length > 0 && (
+          <div className="system-stores">
+            <p className="eyebrow">State &amp; storage</p>
+            <ul>
+              {project.stores.map(store => (
+                <li key={store}>
+                  <Database size={15} aria-hidden />
+                  <span>{store}{project.storeNotes?.[store] && <small>{project.storeNotes[store]}</small>}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </figure>
   );
