@@ -1,0 +1,24 @@
+.resume-cv { max-width: 58rem; }
+.resume-cv header { text-align: center; padding-bottom: 1.1rem; border-bottom: 1px solid var(--strong-border); }
+.resume-cv h1 { font-size: clamp(2.2rem, 5vw, 3.65rem); font-weight: 350; letter-spacing: -.045em; margin: 0 0 .3rem; }
+.resume-cv header p { font-size: .85rem; color: var(--muted); }
+.cv-contact { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .45rem; }
+.cv-contact > * + *::before { content: "|"; margin-right: .45rem; color: var(--muted); }
+.cv-columns { display: grid; grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr); gap: 1.1rem; padding-top: 1rem; font-size: .875rem; line-height: 1.35; }
+.resume-cv .cv-columns section { border: 0; padding: 0 0 1.1rem; }
+.resume-cv h2 { text-transform: uppercase; font-weight: 350; font-size: 1.45rem; margin-bottom: .35rem; }
+.cv-row { display: flex; justify-content: space-between; align-items: baseline; gap: .25rem .65rem; flex-wrap: wrap; }
+.cv-row > p, .cv-row > span { color: var(--muted); }
+.cv-columns > div:first-child h3, .cv-sidebar dt { text-transform: uppercase; }
+.cv-row h3 span { text-transform: none; font-weight: 400; }
+.cv-role + .cv-role { margin-top: .45rem; }
+.cv-sidebar dl div { display: block; margin-bottom: .48rem; }
+.cv-sidebar dt { font-weight: 650; }
+@media screen and (max-width: 620px) {
+  .cv-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media print {
+  .resume-cv { max-width: none; }
+  .cv-columns { font-size: 9pt; gap: 8pt; }
+  .resume-cv h2 { font-size: 13pt; }
+}

@@ -1,4 +1,4 @@
-import { Code, GitBranch, Plugs, Queue } from "@phosphor-icons/react/dist/ssr";
+import { Cloud, Code, GitBranch, Plugs, Queue } from "@phosphor-icons/react/dist/ssr";
 import {
   siCplusplus, siDocker, siExpress, siGithubactions, siGo, siGrafana, siJavascript,
   siMongodb, siMysql, siNextdotjs, siNodedotjs, siPostgresql, siPrisma, siPrometheus,
@@ -13,7 +13,7 @@ const logos: Record<string, SimpleIcon> = {
   Docker: siDocker, Prometheus: siPrometheus, Grafana: siGrafana, "GitHub Actions": siGithubactions, Vercel: siVercel,
   React: siReact, "Next.js": siNextdotjs, "Tailwind CSS": siTailwindcss,
 };
-const fallbacks: Record<string, typeof Code> = { BullMQ: Queue, ReactFlow: GitBranch, WebSockets: Plugs };
+const fallbacks: Record<string, typeof Code> = { AWS: Cloud, BullMQ: Queue, ReactFlow: GitBranch, WebSockets: Plugs };
 
 export function StackIcon({ technology }: { technology: string }) {
   const icon = logos[technology];

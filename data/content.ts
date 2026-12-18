@@ -4,6 +4,7 @@ export const profile = {
   role: "Software Development Engineer",
   focus: "backend systems, full-stack applications, and AI-powered workflows",
   resume: "/resume",
+  resumePdf: "/Trishit_Bhowmik.pdf",
   bio: [
     "I enjoy turning messy ideas into reliable products. Most of my projects start with a question like “how does a judge run code safely?” and end with a working system I can point at.",
     "Off the keyboard I lift, ride motorbikes, dive under the sea, and collect stories worth telling.",
@@ -311,7 +312,7 @@ export const stack: { group: string; items: string[] }[] = [
     group: "Infrastructure",
     items: ["Docker", "Prometheus", "Grafana"],
   },
-  { group: "Cloud", items: ["Vercel"] },
+  { group: "Cloud", items: ["Vercel", "AWS"] },
   { group: "Developer tools", items: ["GitHub Actions"] },
   {
     group: "Frontend",

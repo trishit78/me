@@ -68,7 +68,7 @@ export default async function Home() {
         <section id="top" className="shell hero" tabIndex={-1}>
           <div className="hero-copy">
             <Image src="/ink/mark.svg" alt="" width={64} height={64} priority className="hero-mark" />
-            <h1>Hi, I’m Trishit.<br />I build software.</h1>
+            <h1>Hi, I’m Trishit.<br />Reverse Engineering Everything.</h1>
             <p>{profile.role}{current && <> at <a href="#work">{current.company}</a></>}, building {profile.focus}.</p>
             <div className="hero-ctas">
               <a href="#projects" className="button button-primary">Explore my work <ArrowDown size={17} weight="bold" /></a>
