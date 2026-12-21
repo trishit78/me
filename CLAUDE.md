@@ -1,57 +1,42 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Overview
 
-Personal portfolio site for Trishit Bhowmik. Next.js 15 (App Router, Turbopack), React 19, Tailwind CSS v4, TypeScript, next-themes, Phosphor icons. Deployed on Netlify; the Next.js version (15.5.29) was pinned for Netlify compatibility, so do not upgrade it. There is no test suite.
+Trishit Bhowmik’s portfolio runs on Next.js 15 App Router, React 19, TypeScript, Tailwind CSS v4, and Turbopack. The illustrated portfolio and project notebook are on `main`, which Netlify deploys to [trishit.netlify.app](https://trishit.netlify.app). Next.js is pinned to `15.5.29` for Netlify compatibility.
+
+`design1` and `design2` preserve earlier design work. Check `git branch --show-current` before editing and use the guidance below for `main`.
 
 ## Commands
 
-- `npm run dev`: dev server (Turbopack) at http://localhost:3000
-- `npm run build`: production build (Turbopack). This is also the only type check.
-- `npm run lint`: ESLint (flat config extending `next/core-web-vitals` + `next/typescript`)
+| Command | Purpose |
+| --- | --- |
+| `npm ci` | Install the locked dependencies. |
+| `npm run dev` | Start the development server at `http://localhost:3000`. |
+| `npm run lint` | Run ESLint with the Next.js and TypeScript rules. |
+| `npm run build` | Build production output and check types. |
+| `npm run start` | Serve the production build locally. |
 
-## Branches
+The repository has no automated test suite. For site changes, run lint and build, then check the affected pages in a production preview. Use development to view drafts.
 
-There are three lines of work. Check `git branch --show-current` first, because the architecture differs between them.
+## Portfolio architecture
 
-| Branch | Commit | Direction |
-|---|---|---|
-| `main` | `b5e3b89` | The original site, deployed. Editorial serif look: Fraunces, Lexend and Geist Mono, amber accent, film grain, rounded cards. |
-| `design1` | `0b815de` "Redesign developer portfolio" | Dark-first engineering look: Geist, Instrument Serif and Geist Mono, olive/lime accent, background grid. A single page plus `/resume`. |
-| `design2` | `c5abdda` "Build illustrated portfolio and project notebook" | Light, Notion-like notebook look: Inter and Geist Mono, blue accent, pastel "tones" with ink illustrations. Adds MDX project write-ups at `/projects/[slug]`. |
+- [data/content.ts](data/content.ts) holds the profile, experience, navigation sections, projects, and technology stack. [app/page.tsx](app/page.tsx) renders the homepage on the server. Keep section IDs in sync with the `sections` list that feeds the navigation.
+- `featured` and `workshop` feed the combined `projects` list. Give each project a stable lowercase slug. A `cover` supplies artwork, tone, and motif. The project’s `flow` and `stores` drive `SystemDiagram`, which passes step data to `DiagramReplay` for accessible replay.
+- `LiveConsole` supplies the interactive notebook pages to `Workspace`. `GalleryViews` manages the gallery and list views. Keep core portfolio content server-rendered and honor `prefers-reduced-motion` for animations.
+- [app/globals.css](app/globals.css) defines the font, color, spacing, and theme tokens. The site uses Inter and Geist Mono with a `.dark` class and a pastel `data-tone` palette. Use existing tokens for new styles. [app/documents.css](app/documents.css) defines the reading layout and contents navigation.
+- Assets live in [`public/`](public/). Use `next/image` with intrinsic dimensions for project images. The `@/*` import alias resolves from the repository root.
 
-`design1` and `design2` both branch from `main` and are alternatives to each other. Neither is merged. Don't carry code from one into the other unless asked.
+## Project write-ups
 
-### Shared conventions (all branches)
+Use [PROJECT-DOCS-GUIDE.md](PROJECT-DOCS-GUIDE.md) for authoring blocks and start from [the project template](content/templates/project-template.mdx). Each document lives at `content/projects/<slug>.mdx` and must match a project record in `data/content.ts`. `lib/projects.ts` reads and validates front matter. `lib/mdx.ts` compiles repository-owned MDX on the server, assigns heading anchors, and calculates reading time. The route and layout live in `app/projects/[slug]/page.tsx` and `components/docs/`.
 
-- **Content lives in `data/content.ts`.** `app/page.tsx` is a server component that maps over it. To change what the site says, edit the data file. Images live in `public/`.
-- **Featured projects** carry `flow` (ordered request steps) and `stores`. `SystemDiagram` renders these as the architecture view. Keep them technically accurate and never invent metrics.
-- **Theming**: tokens are CSS variables in `app/globals.css` and are exposed to Tailwind through `@theme inline` (`bg-surface`, `text-muted`, `border-line`, `text-accent`, `ease-out-soft`, …). Use these tokens rather than raw colors.
-- **Progressive enhancement**: content must stay visible without JS, and `prefers-reduced-motion` must be honored.
-- Metadata in `app/layout.tsx` builds absolute URLs from `NEXT_PUBLIC_SITE_URL`.
-- Path alias `@/*` maps to the repo root.
+- Set `status: draft` to preview a route and its **Read notes** link with `npm run dev`. Set `status: published` when the write-up is ready for the production route, gallery links, article navigation, and sitemap. Use a quoted `updated: "YYYY-MM-DD"` for the date of a substantive revision.
+- Keep project behavior grounded in its source repository. Link the reference revision where helpful and describe verified implementation and current limitations.
+- Store editable architecture scenes and matching previews at `public/<slug>/architecture.excalidraw` and `public/<slug>/architecture.png`. Give the inline preview meaningful alt text and link to the editable scene. Use `SystemDiagram` for the separate replayable flow.
 
-### `main`
+## Résumé, metadata, and deployment
 
-- One page with sections `#top`, `#work`, `#projects`, `#stack`, `#about` and `#contact`. The ids are duplicated in the `links` array in `components/Nav.tsx`, so keep both in sync.
-- `<Reveal delay={ms}>` reveals content on scroll. Its CSS only applies under `.js [data-reveal]`, and the `js` class comes from an inline script in `layout.tsx`.
-- `.dark` class theme. Component classes (`card`, `btn`, `btn-primary`, `eyebrow`, `heading-1/2/3`, `link`) are in the `@layer components` block of `globals.css`.
-- Other client components: `LiveConsole` (hero log), `TaglineReveal`, `ThemeToggle` and `CopyEmail`.
-
-### `design1`
-
-- Section ids come from a `sections` constant in `data/content.ts`, which `Nav` and `page.tsx` both read. Don't hard-code ids.
-- Dark is the default (`:root`) and light is the `.light` class, which is the inverse of `main`. Layout tokens are `--shell`, `--gutter`, `--section-space` and `--nav-height`. Styling is mostly semantic classes in `globals.css` (`shell`, `section`, `split-section`, …) rather than Tailwind utilities.
-- `SystemDiagram` plus `components/useTrace.ts` drive an animated, replayable request trace. It pauses out of view and is disabled under reduced motion. `FlowStep` gains `parallel` and `detail`, and `Project` gains `storeNotes` and `preview`.
-- `StackIcon` maps technology names to `simple-icons` logos, with Phosphor fallbacks. Add an entry there when adding a stack item.
-- `/resume` is generated from `data/content.ts` and has a print button (`app/resume/PrintResume.tsx`). `profile.resume` points to it. `TaglineReveal` was removed.
-
-### `design2`
-
-- `sections` in `data/content.ts` is an array of `{ id, title }` that drives the nav links. Projects have a `cover` (`src` from `public/ink/*.svg`, a pastel `tone`, a `motif`). The combined `projects` list feeds the gallery.
-- `.dark` class theme. `[data-tone]` sets `--wash` from the pastel palette. Fonts are Inter and Geist Mono only.
-- **Project documents**: `content/projects/<slug>.mdx` (front matter `status: draft|published`, optional `updated: "YYYY-MM-DD"`). They are compiled server-side by `lib/mdx.ts` and loaded by `lib/projects.ts`. They render at `app/projects/[slug]/page.tsx` with the components in `components/docs/`. Drafts are viewable only in `npm run dev`. Only published documents appear on the homepage, in prev/next navigation and in `app/sitemap.ts`. The filename must match a project `slug`. Start from `content/templates/project-template.mdx`. **`PROJECT-DOCS-GUIDE.md` is the authoritative how-to** for the available MDX blocks and the publishing steps.
-- `StackIcon` maps technologies to `simple-icons`, with Phosphor fallbacks (`fallbacks` map). Add an entry when adding a stack item.
-- `/resume` (`app/resume/page.tsx` + `resume.css`) is a hand-written résumé whose experience entries are hard-coded in the page, not read from `data/content.ts`. It links the PDF at `profile.resumePdf` (`public/Trishit_Bhowmik.pdf`). Keep both in step when experience changes.
+- `currentEmployment` in [data/content.ts](data/content.ts) supplies the current employer, title, and dates to the homepage and web résumé. [app/resume/page.tsx](app/resume/page.tsx) also contains résumé-specific history and achievements. Keep the current employment details aligned with the downloadable `public/Trishit_Bhowmik.pdf`.
+- [lib/site.ts](lib/site.ts) resolves the site origin from `NEXT_PUBLIC_SITE_URL`, then Netlify’s `URL`, then the production domain. [netlify.toml](netlify.toml) sets the public origin for Netlify builds. Use `siteUrl` for absolute links and keep canonical and social URLs on the production domain.
+- `app/robots.ts` advertises `app/sitemap.ts`, which lists the homepage, résumé, and published write-ups. `app/opengraph-image.tsx` generates the 1200 × 630 social preview. The homepage emits `Person` and `WebSite` JSON-LD. Published write-ups emit `TechArticle` JSON-LD linked to the same author ID from `lib/site.ts`.
+- For publishing changes, verify the homepage and résumé canonicals, `robots.txt`, `sitemap.xml`, the social preview, and the affected project routes after deployment. A production draft URL returns 404.
