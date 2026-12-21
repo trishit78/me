@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
-import { profile } from "@/data/content";
+import { currentEmployment, profile } from "@/data/content";
+import { siteOrigin, socialImage } from "@/lib/site";
 import "./globals.css";
 import "./documents.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap", preload: false });
-const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 const title = `${profile.name} · ${profile.role}`;
-const description = `${profile.name} builds ${profile.focus} at Kreatr AI in ${profile.location}.`;
+const description = `${profile.name} is a ${profile.role} at ${currentEmployment.company}, building ${profile.focus}.`;
 
 export const metadata: Metadata = {
-  metadataBase: new URL(base),
+  metadataBase: new URL(siteOrigin),
   title: { default: title, template: `%s · ${profile.name}` },
   description,
   authors: [{ name: profile.name, url: profile.socials.github }],
@@ -21,9 +21,9 @@ export const metadata: Metadata = {
     url: "/",
     title,
     description,
-    images: [{ url: profile.avatar, width: 460, height: 460, alt: profile.name }],
+    images: [socialImage],
   },
-  twitter: { card: "summary", title, description, creator: "@localhost400", images: [profile.avatar] },
+  twitter: { card: "summary_large_image", title, description, creator: "@localhost400", images: [socialImage] },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

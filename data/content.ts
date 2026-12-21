@@ -1,7 +1,14 @@
+export const currentEmployment = {
+  company: "Kreative Media AI Labs",
+  role: "Software Development Engineer I (SDE-1)",
+  period: "Sep 2026–Present",
+  location: "Bengaluru, Remote",
+};
+
 export const profile = {
   name: "Trishit Bhowmik",
   first: "Trishit",
-  role: "Software Development Engineer",
+  role: currentEmployment.role,
   focus: "backend systems, full-stack applications, and AI-powered workflows",
   resume: "/resume",
   resumePdf: "/Trishit_Bhowmik.pdf",
@@ -40,9 +47,9 @@ export type Experience = {
 
 export const experiences: Experience[] = [
   {
-    company: "Kreatr AI",
-    role: "Full stack AI developer",
-    period: "Mar 2026 to now",
+    company: currentEmployment.company,
+    role: currentEmployment.role,
+    period: currentEmployment.period,
     current: true,
     logo: "/kreatrai.avif",
     summary:

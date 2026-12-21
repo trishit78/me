@@ -1,18 +1,28 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import "./resume.css";
 import { ArrowLeft, DownloadSimple } from "@phosphor-icons/react/dist/ssr";
-import { profile } from "@/data/content";
+import { currentEmployment, profile } from "@/data/content";
+import { socialImage } from "@/lib/site";
 
-export const metadata = { title: "Résumé" };
+const title = `Résumé · ${profile.name}`;
+const description = `Experience, projects, skills, and education of ${profile.name}, ${profile.role} at ${currentEmployment.company}.`;
 
+export const metadata: Metadata = {
+  title: "Résumé",
+  description,
+  alternates: { canonical: "/resume" },
+  openGraph: { type: "profile", title, description, url: "/resume", images: [socialImage] },
+  twitter: { card: "summary_large_image", title, description, creator: "@localhost400", images: [socialImage] },
+};
 const experience = [
   {
-    company: "Kreative Media AI Labs",
-    location: "Bengaluru, Remote",
+    company: currentEmployment.company,
+    location: currentEmployment.location,
     roles: [
       {
-        title: "Software Development Engineer I (SDE-1)",
-        period: "Sep 2026–Present",
+        title: currentEmployment.role,
+        period: currentEmployment.period,
         bullets: [
           "Engineered a workflow-based credit system with atomic reservations, deductions, and refunds and transaction logging, preventing duplicate charges.",
           "Enabled platform monetization by integrating Razorpay for credit purchases.",

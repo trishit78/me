@@ -1,17 +1,46 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import {
   ArrowDown, ArrowUp, ArrowUpRight, Books, CaretRight, Code, EnvelopeSimple, GithubLogo,
   GraduationCap, LinkedinLogo, LockSimple, Trophy, XLogo,
 } from "@phosphor-icons/react/dist/ssr";
 import { CopyEmail } from "@/components/CopyEmail";
+import { JsonLd } from "@/components/JsonLd";
 import { GalleryViews } from "@/components/GalleryViews";
 import { LiveConsole } from "@/components/LiveConsole";
 import { Nav } from "@/components/Nav";
 import { CoverArt, DocumentLink, ProjectIcon, Tags } from "@/components/ProjectVisuals";
 import { StackIcon } from "@/components/StackIcon";
 import { SystemDiagram } from "@/components/SystemDiagram";
-import { education, experiences, profile, projects, recognition, stack, type PortfolioProject } from "@/data/content";
+import { currentEmployment, education, experiences, profile, projects, recognition, stack, type PortfolioProject } from "@/data/content";
 import { documentHref, getVisibleProjectDocuments } from "@/lib/projects";
+import { personId, siteUrl, websiteId } from "@/lib/site";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const homepageSchema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": personId,
+      name: profile.name,
+      url: siteUrl(),
+      image: siteUrl(profile.avatar),
+      jobTitle: profile.role,
+      worksFor: { "@type": "Organization", name: currentEmployment.company },
+      address: { "@type": "PostalAddress", addressLocality: "Kolkata", addressCountry: "IN" },
+      sameAs: Object.values(profile.socials),
+    },
+    {
+      "@type": "WebSite",
+      "@id": websiteId,
+      url: siteUrl(),
+      name: profile.name,
+      publisher: { "@id": personId },
+    },
+  ],
+};
 
 function ProjectLinks({ project, documented }: { project: PortfolioProject; documented: boolean }) {
   return (
@@ -63,6 +92,7 @@ export default async function Home() {
 
   return (
     <>
+      <JsonLd data={homepageSchema} />
       <Nav />
       <main id="main" tabIndex={-1}>
         <section id="top" className="shell hero" tabIndex={-1}>
