@@ -1,0 +1,84 @@
+---
+status: draft
+updated: "2026-12-21"
+---
+
+## Project overview
+
+Ride Matching is a web app for requesting a ride and assigning a driver. A rider selects pickup and destination, compares fares for a car, bike, or auto, and requests a ride. Connected drivers within 5 km of the pickup receive an offer. The first driver whose acceptance updates the pending booking gets the ride.
+
+<DocImage src="/uber.png" alt="Ride Matching demo with the passenger search screen and the driver dashboard side by side" width={996} height={622} wide caption="The rider and driver views run in separate browser sessions during the demo." />
+
+## System architecture
+
+<DocImage src="/rideflow/architecture.png" alt="Rider and driver browsers connect to an Express API and a Socket.IO service. Express uses Google Maps, MongoDB, and Redis GEO. Socket.IO uses Redis socket IDs to notify drivers and riders." width={2240} height={1500} wide caption="Express owns matching and booking state. Socket.IO delivers ride events to registered browser sessions." />
+
+<a href="/rideflow/architecture.excalidraw" download="ride-matching-architecture.excalidraw">Download the editable Excalidraw file</a> · [Open the full-size diagram](/rideflow/architecture.png)
+
+| Component | Local port | Responsibility |
+| --- | --- | --- |
+| [Rider and driver frontend](https://github.com/trishit78/uber/tree/ad03246/frontend) | 5173 | React and Vite pages for requesting trips, viewing driver offers, accepting rides, and opening test checkout. |
+| [Express API](https://github.com/trishit78/uber/tree/ad03246/backend) | 3000 | Handles account APIs, location lookup, fare estimates, booking creation, driver acceptance, and payment order creation. |
+| [Socket.IO service](https://github.com/trishit78/uber/tree/ad03246/web%20socket%20server) | 3001 | Registers rider and driver socket IDs and relays offers, offer removal, and acceptance events. |
+| [MongoDB models](https://github.com/trishit78/uber/tree/ad03246/backend/src/models) | 27017 | Stores users, drivers, vehicle details, and bookings. |
+| [Redis location state](https://github.com/trishit78/uber/blob/ad03246/backend/src/services/location.service.ts) | 6379 | Stores the driver GEO index, rider and driver socket IDs, and the driver IDs notified for each booking. |
+| External services | Hosted | Google Maps supplies autocomplete, geocoding, distance, and duration. Razorpay supplies checkout orders. |
+
+## Matching lifecycle
+
+<SystemDiagram project="rideflow" wide />
+
+1. **Register the browser.** The rider and driver pages connect to Socket.IO. The socket service records their current socket IDs in Redis.
+2. **Index a driver location.** The REST API geocodes the address supplied to the driver location endpoint and indexes the coordinates with `GEOADD`.
+3. **Estimate and request a ride.** The API asks Google Maps for distance and duration. It computes the three fares from a base price, a per-kilometer rate, and a per-minute rate. It saves the selected trip as a `pending` booking.
+4. **Find and notify nearby drivers.** The API geocodes pickup and queries a 5 km radius around it with Redis `GEORADIUS`. It sends the candidate IDs to the socket service. The service looks up each registered driver socket and emits `new-ride-notification`.
+5. **Assign one driver.** The driver's acceptance goes through the REST API. MongoDB updates the booking only while its status is `pending`, sets the winning driver, and changes the status to `accepted`. The socket service removes offers from other notified sessions and emits `ride-confirmed` to the rider.
+
+### State and current behavior
+
+- Driver coordinates come through the REST location endpoint. The checked-out browser flow uses sockets for registration and ride notifications. For a local matching demo, submit a test location through the driver's API.
+- The matching query returns candidates inside the radius. Assignment depends on the first successful acceptance.
+- The rider screen can request a Razorpay order and open a test checkout. The repository demonstrates ordering and checkout UI. The documented matching flow ends at driver acceptance.
+
+[Booking creation](https://github.com/trishit78/uber/blob/ad03246/backend/src/services/booking.service.ts) · [Conditional acceptance](https://github.com/trishit78/uber/blob/ad03246/backend/src/repositories/booking.repository.ts) · [Socket notifications](https://github.com/trishit78/uber/blob/ad03246/web%20socket%20server/src/controllers/notification.controller.ts)
+
+## API reference
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/v1/user/signup` and `POST /api/v1/user/signin` | Create a rider account or sign in. |
+| `POST /api/v1/driver/signup` and `POST /api/v1/driver/signin` | Register a driver and vehicle or sign in. |
+| `GET /api/v1/map/suggestions` and `GET /api/v1/map/get-fare` | Fetch address suggestions and a fare estimate. |
+| `POST /api/v1/driver/location` | Geocode and index a location for the signed-in driver. |
+| `POST /api/v1/user/create` | Create a ride booking and request dispatch to nearby drivers. |
+| `POST /api/v1/driver/confirm` | Accept a pending booking as a signed-in driver. |
+| `POST /api/v1/payment/order` | Create a Razorpay order. |
+
+The browser receives `new-ride-notification` and `remove-ride-notification` on the driver connection, and `ride-confirmed` on the rider connection.
+
+## Run Ride Matching locally
+
+<DocToggle title="Dependencies, environment files, and startup commands">
+
+Use Node.js 22, npm, MongoDB, and Redis. Both Redis clients use the default local Redis connection. Use a Google Maps key configured for the autocomplete, geocoding, and distance services. Use Razorpay test credentials for checkout.
+
+```bash
+git clone https://github.com/trishit78/uber.git
+cd uber
+git checkout ad03246
+for service in backend "web socket server" frontend; do
+  (cd "$service" && npm install) || break
+done
+```
+
+Set `PORT=3000`, `MONGO_URI=mongodb://127.0.0.1:27017/ridematching`, `JWT_SECRET=<local-secret>`, `GOOGLE_MAPS_API_KEY=<your-key>`, and `GOOGLE_MAPS_URL=https://maps.googleapis.com/maps/api` in `backend/.env`. The backend initializes its Razorpay client from `RAZORPAY_API_KEY` and `RAZORPAY_SECRET_KEY` in the same file.
+
+Run `npm run build && npm start` in separate terminals in `backend` and `web socket server`. From `frontend`, run `npm run dev` and open `http://localhost:5173`. The frontend calls ports 3000 and 3001 directly, so free port 3000 if the portfolio preview is running there.
+
+</DocToggle>
+
+### Smoke test
+
+Sign in as a driver in one browser profile and as a rider in another. Keep the driver dashboard open and submit a nearby address to `POST /api/v1/driver/location` with your driver token and a JSON body containing `location`. Request a trip as the rider, accept it in the driver session, and verify that the rider sees the confirmation. With two eligible drivers, check that the unused offer disappears once one driver accepts.
+
+<DocBookmark href="https://github.com/trishit78/uber/tree/ad03246" title="Ride Matching source on GitHub" description="React frontend, Express API, Socket.IO service, and project demo." />

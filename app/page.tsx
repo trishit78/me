@@ -11,7 +11,7 @@ import { CoverArt, DocumentLink, ProjectIcon, Tags } from "@/components/ProjectV
 import { StackIcon } from "@/components/StackIcon";
 import { SystemDiagram } from "@/components/SystemDiagram";
 import { education, experiences, profile, projects, recognition, stack, type PortfolioProject } from "@/data/content";
-import { documentHref, getPublishedDocuments } from "@/lib/projects";
+import { documentHref, getVisibleProjectDocuments } from "@/lib/projects";
 
 function ProjectLinks({ project, documented }: { project: PortfolioProject; documented: boolean }) {
   return (
@@ -56,7 +56,7 @@ const social = [
 ];
 
 export default async function Home() {
-  const documented = (await getPublishedDocuments()).map(({ project }) => project.slug);
+  const documented = (await getVisibleProjectDocuments()).map(({ project }) => project.slug);
   const gallery = projects.filter(project => project.flow || project.cover);
   const archive = projects.filter(project => !gallery.includes(project));
   const current = experiences.find(experience => experience.current);
@@ -78,7 +78,7 @@ export default async function Home() {
               {social.map(({ label, href, Icon }) => <li key={label}><a href={href} className="inline-link"><Icon size={17} /> {label}</a></li>)}
             </ul>
           </div>
-          <LiveConsole published={documented} />
+          <LiveConsole documented={documented} />
         </section>
 
         <section id="work" className="shell content-section">

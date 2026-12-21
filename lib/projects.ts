@@ -63,3 +63,9 @@ export async function getProjectDocument(slug: string) {
   const document = await readDocument(slug);
   if (document?.status === "published" || process.env.NODE_ENV === "development") return document;
 }
+
+export async function getVisibleProjectDocuments() {
+  if (process.env.NODE_ENV !== "development") return getPublishedDocuments();
+  const documents = await Promise.all(projects.map(project => getProjectDocument(project.slug)));
+  return documents.filter(document => document !== undefined);
+}

@@ -1,61 +1,149 @@
 ---
 status: draft
+updated: "2026-12-19"
 ---
 
-## Why I built this
+## Project overview
 
-AlgoQuest is a programming judge built as a set of microservices. A submission needs to run against hidden test cases, produce a verdict, and contribute to a leaderboard. The system treats accepting the submission and evaluating it as separate steps, since evaluation requires launching a container and running the submitted program.
+AlgoQuest is a LeetCode-style programming judge. A developer can create an account, browse a catalog labeled by difficulty, write a Python or C++ solution in the browser, and review the verdict for each test case. A leaderboard tracks the points awarded for fully accepted submissions.
 
-<DocCallout variant="info" title="What this walkthrough covers">
+The submission API creates an attempt and hands it to a background worker. That keeps Docker startup and code execution out of the request-response cycle. The browser uses the submission ID to check for results.
 
-This draft follows a submission through the API, queue, evaluator, Docker sandbox, and leaderboard. It focuses on behavior described in the portfolio.
+<DocImage src="/algoquest.png" alt="AlgoQuest problem page with the prompt and examples beside the Monaco code editor" width={1909} height={979} wide caption="The problem statement and examples sit beside the solution editor. Test results and submission history are available on the same page." />
 
-</DocCallout>
+## System architecture
 
-## What a submission does
+<DocImage src="/algoquest/architecture.png" alt="AlgoQuest architecture showing the Next.js frontend, the API gateway, the problem and submission services, the Redis-backed BullMQ queue, the evaluation worker and Docker containers, and the Redis leaderboard service" width={2240} height={1664} wide caption="Excalidraw architecture diagram. Service ports match the local setup below. Teal arrows show verdict and scoring updates from the worker." />
+
+<a href="/algoquest/architecture.excalidraw" download="algoquest-architecture.excalidraw">Download the editable Excalidraw file</a> · [Open the full-size diagram](/algoquest/architecture.png)
+
+Open the downloaded file in Excalidraw to inspect and edit the service boxes and connections.
+
+| Component | Local port | Responsibility |
+| --- | --- | --- |
+| [Frontend](https://github.com/trishit78/algoquest/tree/58a786b/frontend) | 3003 | Next.js App Router, React, Tailwind CSS, and Monaco. Renders the catalog, editor, history, and leaderboard. |
+| [API gateway](https://github.com/trishit78/algoquest/tree/58a786b/api%20gateway) | 5000 | Handles account creation and sign-in, issues JWTs, and proxies requests to the services. The submission proxy checks bearer tokens. |
+| [Problem service](https://github.com/trishit78/algoquest/tree/58a786b/problemService) | 4000 | Serves and manages problem statements, difficulty levels, and input/output test cases. The current frontend fetches the catalog and problem details directly from this service. |
+| [Submission service](https://github.com/trishit78/algoquest/tree/58a786b/submissionService) | 3001 | Fetches the problem, saves the attempt in MongoDB, publishes a BullMQ job, and serves attempt history and verdicts. |
+| [Evaluation service](https://github.com/trishit78/algoquest/tree/58a786b/evaluationService) | 3002 | Runs the BullMQ worker, executes each test case with Dockerode, and sends results back to the submission service. |
+| [Leaderboard service](https://github.com/trishit78/algoquest/tree/58a786b/leaderboard) | 4501 | Initializes scores at signup, increments points, and reads rankings from a Redis sorted set. |
+
+The backend services use TypeScript and Express. MongoDB holds accounts, problems, and submissions in separate logical databases. Redis holds BullMQ job state and the leaderboard sorted set. The leaderboard uses the username as the sorted-set member.
+
+## Submission lifecycle
 
 <SystemDiagram project="algoquest" wide />
 
-1. The submission API accepts the request and queues evaluation.
-2. BullMQ holds the job until an evaluator worker pulls it.
-3. The worker uses a disposable Docker container to run the code against hidden test cases.
-4. The judge produces a verdict. The leaderboard uses Redis sorted sets to maintain scores.
+1. **Create the attempt.** The editor sends `problemId`, `code`, and `language` through the authenticated gateway route. The submission service looks up the problem and saves the attempt with the initial status `pending`.
+2. **Queue the work.** The service adds an `evaluate-submission` job to the `submission` queue. The job carries the submission ID, user ID, language, source code, and problem data including test cases. The handler returns the attempt with `201 Created`.
+3. **Run the cases.** The worker resolves the username via the gateway and starts a separate container for each test case. It runs the cases concurrently and compares normalized output with the expected output.
+4. **Store the verdict and score.** The worker sends a status and test-case result map to the submission service. A fully accepted attempt becomes `completed` and triggers a request through the gateway to add 10 leaderboard points. An attempt with some accepted cases becomes `attempted`.
+5. **Show the result.** The frontend polls the submission endpoint every two seconds and displays the latest status and per-case verdicts. The ranking page fetches scores in descending order.
 
-### API acknowledgement
+### Evaluation and execution limits
 
-The first response acknowledges that evaluation has been scheduled. The verdict belongs to the evaluation step.
+| Concern | Implementation |
+| --- | --- |
+| Languages | Python through `python:3.8-slim` and C++ through `gcc:latest`. |
+| Verdicts | The worker compares each result with the expected output and records a verdict by test-case ID. It has branches for accepted (`AC`), wrong answer (`WA`), timeout (`TLE`), and execution error. |
+| Container limits | The Docker configuration disables networking, sets a 1 GiB memory cap and a 100-process limit, limits CPU to half a core, and sets `no-new-privileges`. The runner sets a five-second timeout per case and removes the container after normal completion or a timeout. |
+| Queue behavior | BullMQ is configured for up to three attempts with exponential backoff starting at two seconds. That retry policy applies when BullMQ records a failed job. |
+| Logging | The problem, submission, and evaluation services use Winston with rotating logs and assign correlation IDs to incoming requests. |
 
-```http
-HTTP/1.1 202 Accepted
+[Worker, runner, and queue implementation](https://github.com/trishit78/algoquest/tree/58a786b/evaluationService/src) · [Submission queue settings](https://github.com/trishit78/algoquest/blob/58a786b/submissionService/src/queues/submission.queues.ts)
+
+### Current checkout behavior
+
+- The editor displays a JavaScript option. The submission model and runner accept `python` and `cpp`, which are the languages to use for a local walkthrough.
+- If every case fails, the worker sends `failed`, which the submission API's status enum rejects. The worker also checks a different error string from the runner, and the browser omits `attempted` from its polling stop conditions. Those mismatches can leave a failed or partial result without a clean finish in the UI.
+- The attempt is persisted before enqueueing, and the queue producer logs enqueue failures. During local debugging, check the queue and worker logs if an attempt stays pending.
+
+[Status model](https://github.com/trishit78/algoquest/blob/58a786b/submissionService/src/models/submission.model.ts) · [Worker](https://github.com/trishit78/algoquest/blob/58a786b/evaluationService/src/workers/evaluation.worker.ts) · [Editor and polling](https://github.com/trishit78/algoquest/blob/58a786b/frontend/app/problems/%5Bid%5D/page.tsx)
+
+## API reference
+
+Paths through the gateway use `http://localhost:5000`. The worker's status update goes directly to the submission service on port `3001`.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/v1/signup` | Create an account with `username`, `email`, and `password`. Signup asks the leaderboard service to initialize that user's score to zero. |
+| `POST /api/v1/signin` | Exchange credentials for a bearer token. |
+| `GET /api/v1/user/:id` | Look up the account used by the evaluator to resolve a leaderboard name. |
+| `GET /problemservice/api/v1/problems` | List problems via the gateway. The problem router also supports detail, query search, filtering by difficulty, and create/update/delete. |
+| `POST /submissionservice/api/v1/submissions/create` | Save an attempt and enqueue it. A successful response returns the attempt under `data`. |
+| `GET /submissionservice/api/v1/submissions?problemId=…` | Read the signed-in user's submissions for one problem. |
+| `GET /submissionservice/api/v1/submissions/:id` | Read one submission and its test-case results. |
+| `PATCH /api/v1/submissions/:id/status` | Worker callback to persist `status` and `submissionData` on port `3001`. |
+| `GET /leaderboard/api/v1/leaderboard` | Read rankings from highest to lowest score. |
+
+## Run AlgoQuest locally
+
+These steps launch the judge from its own GitHub checkout. To preview this portfolio document, run `npm run dev` in the portfolio and open `/projects/algoquest`.
+
+<DocToggle title="Dependencies, environment files, and startup commands">
+
+Use Node.js 22, npm, Git, and a running Docker daemon. Clone the judge into a separate directory and start MongoDB and Redis.
+
+```bash
+git clone https://github.com/trishit78/algoquest.git
+cd algoquest
+git checkout 58a786b
+docker run -d --name algoquest-mongo -p 127.0.0.1:27017:27017 mongo:7
+docker run -d --name algoquest-redis -p 127.0.0.1:6379:6379 redis:7
 ```
 
-<DocToggle title="Why a queue sits between the API and evaluator">
+Create a `.env` file in each backend directory. The frontend has local service URLs in source. Port 4000 for the problem service matches those URLs and lets the two Next.js apps use ports 3000 and 3003 when previewing both.
 
-The queue keeps container execution out of the request handler. A worker can process the evaluation after the API acknowledges the submission. That boundary also gives the API and evaluator separate responsibilities when tracing a request.
+| Directory | Required local settings |
+| --- | --- |
+| `api gateway` | `PORT=5000`, `mongodb_uri=mongodb://127.0.0.1:27017/algoquest_auth`, `JWT_SECRET=<local-secret>`, `API_GATEWAY=http://localhost:5000`, `PROBLEM_SERVICE=http://localhost:4000`, `SUBMISSION_SERVICE=http://localhost:3001`, `LEADERBOARD=http://localhost:4501` |
+| `problemService` | `PORT=4000`, `MONGO_URI=mongodb://127.0.0.1:27017/problemService` |
+| `submissionService` | `PORT=3001`, `MONGO_URI=mongodb://127.0.0.1:27017/submissionService`, `PROBLEM_SERVICE=http://localhost:4000/api/v1`, `JWT_SECRET=<same-local-secret>`, `REDIS_HOST=127.0.0.1`, `REDIS_PORT=6379` |
+| `evaluationService` | `PORT=3002`, `SUBMISSION_SERIVCE=http://localhost:3001/api/v1`, `API_GATEWAY=http://localhost:5000`, `REDIS_HOST=127.0.0.1`, `REDIS_PORT=6379` |
+| `leaderboard` | `PORT=4501`, `REDIS_HOST=127.0.0.1`, `REDIS_PORT=6379`, `KEY=algoquest_leaderboard` |
+
+The gateway reads lowercase `mongodb_uri`. Preserve the spelling `SUBMISSION_SERIVCE` in the evaluation service's environment file because the checked-out loader reads that name.
+
+Install each package's dependencies, then run the services in separate terminals from their directories. Start the problem service and leaderboard first, followed by the gateway, submission service, evaluation service, and frontend.
+
+```bash
+for service in "api gateway" problemService submissionService evaluationService leaderboard frontend; do
+  (cd "$service" && npm install) || break
+done
+```
+
+- In `leaderboard`, run `npm exec --package=typescript@5.9.3 -- tsc && npm start`. The leaderboard package leaves the TypeScript compiler out of its dependencies.
+- In `api gateway`, run `npm run build && npm start`.
+- Run `npm start` in each of `problemService`, `submissionService`, and `evaluationService`.
+- In `frontend`, run `npm run dev -- --port 3003`, then open `http://localhost:3003`.
 
 </DocToggle>
 
-## Where state lives
+### Smoke test
 
-| Component | Responsibility in the submission flow |
-| --- | --- |
-| BullMQ | Queues evaluation jobs |
-| Docker container | Runs a single submission against test cases |
-| Redis sorted sets | Store leaderboard scores in sorted order |
-| MongoDB | Project datastore |
+With the problem service running, create a small deterministic exercise.
 
-## Sandbox constraints
+```bash
+curl -fsS -X POST http://localhost:4000/api/v1/problems/create \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "title": "Square a number",
+    "description": "Read one integer and print its square.",
+    "difficulty": "easy",
+    "testcases": [
+      { "input": "4", "output": "16" },
+      { "input": "7", "output": "49" }
+    ]
+  }'
+```
 
-The execution container runs with networking disabled and a memory cap. The worker discards the container after the run. Those choices limit what a submitted program can reach and how much memory it can use during evaluation.
+In the frontend, sign up, sign in, and open **Square a number**. Choose Python and submit the following program.
 
-<DocCallout variant="note" title="Scope">
+```python
+n = int(input())
+print(n * n)
+```
 
-This page describes the listed execution constraints. Details about host isolation, how limits are configured, and operational protections belong in a separate security review.
+The success path should show two accepted cases and a completed submission. Reopen the leaderboard to check that the account has gained 10 points.
 
-</DocCallout>
-
-## The problem page
-
-<DocImage src="/algoquest.png" alt="AlgoQuest problem page showing a prompt, test cases, and a code editor" width={1909} height={979} wide caption="An AlgoQuest problem with the prompt and test cases beside the editor." />
-
-<DocBookmark href="https://github.com/trishit78/algoquest" title="AlgoQuest on GitHub" description="Source for the programming judge." />
+<DocBookmark href="https://github.com/trishit78/algoquest/tree/58a786b" title="AlgoQuest source on GitHub" description="The source revision used to verify this document, including service code and OpenAPI files." />

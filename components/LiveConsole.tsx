@@ -13,7 +13,7 @@ const highlights = [
   { slug: "api-box", icon: "api" },
 ] as const;
 
-export function LiveConsole({ published }: { published: string[] }) {
+export function LiveConsole({ documented }: { documented: string[] }) {
   const pages: WorkspacePage[] = [
     {
       id: "home", title: "Home", icon: "home", href: "#top",
@@ -46,7 +46,7 @@ export function LiveConsole({ published }: { published: string[] }) {
       if (!project) return [];
       return [{
         id: slug, title: project.name, icon, featured: true,
-        href: published.includes(slug) ? documentHref(slug) : `#project-${slug}`,
+        href: documented.includes(slug) ? documentHref(slug) : `#project-${slug}`,
         content: (
           <>
             <ProjectIcon cover={project.cover} size={24} />

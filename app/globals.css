@@ -238,6 +238,7 @@ svg { flex-shrink: 0; }
 .project-info > .tags { margin-block: .8rem .45rem; }
 .project-links { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .7rem; }
 .project-links .inline-link, .private-project { font-size: .77rem; }
+.project-document-link { min-height: 1.9rem; padding-inline: .5rem; border-radius: 5px; background: var(--blue); color: var(--accent); font-weight: 600; }
 .private-project { display: flex; align-items: center; gap: .32rem; color: var(--muted); min-height: 1.75rem; }
 .project-details { margin-top: .45rem; border-top: 1px solid var(--border); }
 .project-details summary { display: flex; align-items: center; gap: .45rem; min-height: 2.2rem; padding-top: .25rem; font-size: .79rem; color: var(--muted); font-weight: 560; }

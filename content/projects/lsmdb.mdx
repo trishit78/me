@@ -1,0 +1,98 @@
+---
+status: draft
+updated: "2026-12-21"
+---
+
+## Project overview
+
+LSM DB is an embedded key-value storage engine written in Go. It exposes a byte-oriented Go API and an interactive CLI for setting, getting, and deleting keys. The implementation follows the log-structured merge-tree pattern. It records writes in a write-ahead log, buffers current values in memory, and flushes sorted batches to disk.
+
+## System architecture
+
+<DocImage src="/lsmdb/architecture.png" alt="LSM DB routes CLI and Go API calls through the database engine. Writes are logged before updating the memtable. The memtable flushes to a level-zero disk table. A compaction routine attempts to merge tables into higher levels. The engine replays the WAL on startup." width={2240} height={1500} wide caption="The write path moves from the log to the memtable and then to disk. Reads check memory before disk, and reopening the database replays the write-ahead log." />
+
+<a href="/lsmdb/architecture.excalidraw" download="lsm-db-architecture.excalidraw">Download the editable Excalidraw file</a> · [Open the full-size diagram](/lsmdb/architecture.png)
+
+| Component | Responsibility |
+| --- | --- |
+| [CLI](https://github.com/trishit78/lsm-db/blob/493b064/cmd/cli/main.go) | Parses `set`, `get`, `del`, and `exit`. Pass a YAML file with `-config`. |
+| [DB engine](https://github.com/trishit78/lsm-db/blob/493b064/db.go) | Loads configuration, opens files, replays the log, and coordinates the read, write, flush, and compaction paths. |
+| [Write-ahead log (WAL)](https://github.com/trishit78/lsm-db/blob/493b064/wal/wal.go) | Appends binary key-value records to `wal.log` and calls `Sync` before each successful append returns. |
+| [Memtable](https://github.com/trishit78/lsm-db/blob/493b064/memtable/memtable.go) | Holds the most recent value for each modified key in a Go map. The flush threshold counts the bytes of values currently in the map. |
+| [Sorted string table (SSTable)](https://github.com/trishit78/lsm-db/blob/493b064/sstable/sstable.go) | Appends sorted batches to `level/<n>/data.sst` and keeps a key-to-file-offset index in memory. |
+
+## Write, read, and recovery paths
+
+<SystemDiagram project="lsmdb" wide />
+
+1. **Write.** `Put` takes the database write lock, appends and syncs the WAL record, then updates the memtable. `Delete` uses the same path with a nil value.
+2. **Flush.** When the memtable meets its configured threshold, the engine sorts the entries by key and writes the batch to the level-zero file. On a successful flush it replaces the memtable and clears the WAL.
+3. **Read.** `Get` checks the memtable first. If the key is absent there, it walks the tracked SSTable handles in reverse order and uses each table's in-memory index to find the record's offset.
+4. **Reopen.** The engine opens the table directories, attempts to rebuild each index from the file, and replays complete WAL records into the memtable before accepting commands. The checkout seeds `user0` through `user299` on every open.
+5. **Compact.** The engine checks the configured table-count threshold after a flush and on a background timer. The merge routine collects entries from qualifying tables, sorts them, and writes one entry per key to the next level.
+
+Both the log and table records store an unsigned 32-bit little-endian key length and value length, followed by the raw key and value bytes. The memtable buffers the latest update for a key, while the disk file can contain several records for the same key.
+
+### Current checkout behavior
+
+- The CLI passed an in-memory set, get, and delete check. A write recorded in the WAL also survived reopening with a larger memtable and a fresh data directory.
+- With the checked-in 512-byte threshold, a separate test hit `EOF` during a flush, and reopening reported an SSTable load error. The level-zero path reuses one file for repeated flushes, and the index loader reads the key bytes twice while scanning a record.
+- A deletion appears as `nil` in the same session. After WAL replay its zero-length value can appear as a blank line. The merge routine keeps the first duplicate key after sorting by key alone, leaving the order of versions for a key unspecified.
+
+## CLI and Go API
+
+| CLI command | Go API | Behavior |
+| --- | --- | --- |
+| `lsmdb -config path/to/config.yaml` | `NewDB(configPath)` | Open the configured data directory. |
+| `set key value` | `db.Put(key, value)` | Store a value. The CLI accepts whitespace-delimited tokens. |
+| `get key` | `db.Get(key)` | Return the current value if the engine finds it. |
+| `del key` | `db.Delete(key)` | Record a deletion. |
+| `exit` | `db.Close()` | Stop the compaction loop and close open files. |
+
+## Run LSM DB locally
+
+<DocToggle title="Dependencies, configuration, and build commands">
+
+Use Go 1.24.4 or newer. The repository contains sample data. The smoke test uses a new temporary directory for its own WAL and data files.
+
+```bash
+git clone https://github.com/trishit78/lsm-db.git
+cd lsm-db
+git checkout 493b064
+go build -o lsmdb ./cmd/cli
+```
+
+| Setting | Checked-in value | Purpose |
+| --- | --- | --- |
+| `mem_table_size` | 512 bytes | Value bytes in memory before a flush. |
+| `data_dir` | `./data` | Root directory for the WAL and tables. |
+| `max_level` | 3 | Highest level the recursive merge can write. |
+| `level_size` | 2 | Number of tracked tables in a level before the engine attempts compaction. |
+| `compact_interval` | 5 seconds | How often the background loop checks for compaction. |
+
+</DocToggle>
+
+### Smoke test
+
+This temporary configuration uses a 4 KiB memtable so the sample writes and the built-in seed entries stay below the flush threshold. It exercises WAL replay independently of SSTable reopening.
+
+```bash
+scratch=$(mktemp -d)
+cat > "$scratch/config.yaml" <<EOF_CONFIG
+mem_table_size: 4096
+data_dir: "$scratch/data"
+max_level: 3
+level_size: 2
+compact_interval: 5
+EOF_CONFIG
+
+printf 'set demo_key first\nget demo_key\ndel demo_key\nget demo_key\nset restart_key alive\nexit\n' |
+  ./lsmdb -config "$scratch/config.yaml"
+
+printf 'get restart_key\nexit\n' |
+  ./lsmdb -config "$scratch/config.yaml"
+```
+
+The first session prints `first` before deletion and `nil` after it. The second prints `alive` after rebuilding the memtable from the WAL.
+
+<DocBookmark href="https://github.com/trishit78/lsm-db/tree/493b064" title="LSM DB source on GitHub" description="Go engine, CLI, configuration, and binary storage code at the revision used for these notes." />

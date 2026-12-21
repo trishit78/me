@@ -10,9 +10,9 @@ Put artwork under `public/` and set the project’s `cover` with its `src`, a pa
 
 1. Copy [content/templates/project-template.mdx](content/templates/project-template.mdx) to `content/projects/<slug>.mdx`. The filename must match the project record.
 2. Keep `status: draft` in the YAML front matter and replace the example blocks with details you have verified.
-3. Run `npm run dev` and open `http://localhost:3000/projects/<slug>`. Drafts can be opened directly in local development. The homepage, previous/next navigation, and sitemap include published documents only.
+3. Run `npm run dev` and open `http://localhost:3000/projects/<slug>` or use the project's **Read notes** link. The homepage links to drafts in local development. Production links, previous/next navigation, and the sitemap list published documents.
 
-[The AlgoQuest draft](content/projects/algoquest.mdx) demonstrates the reading layout, a replayable diagram, a screenshot, a table, and a copyable code block.
+[The AlgoQuest draft](content/projects/algoquest.mdx) includes an editable Excalidraw diagram, an interactive submission flow, a screenshot, and local setup instructions.
 
 ## Use document blocks
 

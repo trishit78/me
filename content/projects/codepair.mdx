@@ -1,0 +1,85 @@
+---
+status: draft
+updated: "2026-12-21"
+---
+
+## Project overview
+
+Code Together is a browser workspace for pair programming, interview practice, and talking through coding problems. Participants open the same room, edit shared text in Monaco, and can join a LiveKit call. The room also includes tools to generate a challenge, run JavaScript against an example, and request a solution review.
+
+<DocImage src="/p2p.png" alt="Code Together room with a LiveKit call above the coding challenge and Monaco editor" width={1218} height={612} wide caption="The room combines the call, a shared problem statement, and the editor." />
+
+## System architecture
+
+<DocImage src="/codepair/architecture.png" alt="Two browser clients connect to an Express backend with separate room and Yjs WebSockets. The backend stores accounts and submissions in MongoDB, requests challenges from OpenAI, and runs code through Judge0. Media travels through LiveKit." width={2240} height={1500} wide caption="The room separates shared text, room events, and live media. The backend handles identity and requests to external services." />
+
+<a href="/codepair/architecture.excalidraw" download="code-together-architecture.excalidraw">Download the editable Excalidraw file</a> · [Open the full-size diagram](/codepair/architecture.png)
+
+| Component | Implementation | Responsibility |
+| --- | --- | --- |
+| [Browser workspace](https://github.com/trishit78/p2p-program/tree/624eca0/frontend) | Next.js 16, React, Monaco | Renders the room, editor, participants, exercise and results. |
+| [Collaborative editor](https://github.com/trishit78/p2p-program/blob/624eca0/frontend/app/room/hooks/useYjsEditor.ts) | Yjs, y-websocket, y-monaco | Binds the editor model to shared text and syncs document updates and peer awareness. |
+| [HTTP and socket server](https://github.com/trishit78/p2p-program/tree/624eca0/backend/src) | Node.js, Express, ws | Serves auth and tool APIs, handles room events, and hosts the Yjs socket handler on the same HTTP server. |
+| [Account and submission data](https://github.com/trishit78/p2p-program/tree/624eca0/backend/src/http/model) | MongoDB, Mongoose | Persists users and code submitted while signed in. |
+| [Video](https://github.com/trishit78/p2p-program/blob/624eca0/backend/src/http/routes/livekit.route.ts) | LiveKit | Issues room-scoped access tokens. Clients connect to LiveKit for audio and video. |
+| [Coding tools](https://github.com/trishit78/p2p-program/tree/624eca0/backend/src/http) | OpenAI, Judge0 | Generates problems and reviews, and submits code to an external runner. |
+
+## Room and editor lifecycle
+
+<SystemDiagram project="codepair" wide />
+
+1. **Enter the room.** The frontend opens the matching room route and sends a join event on its room socket. The server tracks the participants and broadcasts changes to the list.
+2. **Connect the editor.** The browser creates a `Y.Doc` and connects a Yjs provider for the same room ID. The Monaco binding connects the editor model to shared text and sends cursor awareness through the provider.
+3. **Sync edits.** Both browsers can type independently. Yjs merges document updates while the server relays them to peers. A separate room socket distributes presence, new questions, and review messages.
+4. **Join the call.** The browser requests a LiveKit token for the room and uses it to connect to the LiveKit media server.
+5. **Use the coding tools.** The server requests a problem or review from OpenAI. The browser can broadcast the result to peers. For **Run** or **Submit**, the backend sends JavaScript to Judge0, polls the result, and returns output and execution errors. A signed-in submission also creates a MongoDB record.
+
+### State and current behavior
+
+- A single HTTP server accepts both WebSocket connections. Room events use `/<roomId>` and Yjs uses `/yjs-<roomId>` in this checkout.
+- The room participant list and current question live in server memory. The room event handler deletes its state when the last participant leaves. The repository configures MongoDB for accounts and submissions.
+- The question route uses `gpt-4.1-mini` and the review route uses `gpt-4o-mini`. The editor's Run and Submit actions send JavaScript, and the backend applies a JavaScript wrapper before execution.
+- HTTP requests use `NEXT_PUBLIC_API_URL`. The two socket hooks currently use the local backend address on port 8000, and the video component contains the LiveKit project URL in source.
+
+## API reference
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /auth/signup` and `POST /auth/signin` | Create an account or sign in. |
+| `GET /api/chat/question` | Generate a coding challenge with example inputs and outputs. |
+| `POST /api/chat/answer` | Request a structured review for a question and solution. |
+| `GET /livekit/getToken` | Issue a media token using `roomName` and `userName`. |
+| `POST /code/run` | Run code with the supplied input and compare against expected output when provided. |
+| `POST /code/submit` | Run code and save the signed-in user's submission. |
+| `WS /<roomId>` and `WS /yjs-<roomId>` | Carry room messages and Yjs document updates, respectively. |
+
+## Run Code Together locally
+
+<DocToggle title="Dependencies, environment files, and startup commands">
+
+Use Node.js 22, npm, and a local MongoDB instance. External tools use credentials for your own OpenAI account, LiveKit project, and Judge0 subscription.
+
+```bash
+git clone https://github.com/trishit78/p2p-program.git
+cd p2p-program
+git checkout 624eca0
+(cd backend && npm install)
+(cd frontend && npm install)
+```
+
+| Location | Settings |
+| --- | --- |
+| `backend/.env` | `PORT=8000`, `MONGO_URI=mongodb://127.0.0.1:27017/codetogether`, `JWT_SECRET=<local-secret>`, `OPENAI_API_KEY=<your-key>` |
+| `backend/.env` for video and code execution | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `JUDGE0_API_KEY` |
+| `frontend/.env.local` | `NEXT_PUBLIC_API_URL=http://localhost:8000` |
+| `frontend/components/Livekit.tsx` | Set the server URL to the LiveKit project associated with your backend credentials for a video test. |
+
+From separate terminals, run `npm run build && npm start` in `backend` and `npm run dev -- --port 3101` in `frontend`. Open `http://localhost:3101`.
+
+</DocToggle>
+
+### Smoke test
+
+Open the same room in two browser profiles. Type into both editors and check that both copies show the same combined text. Check that the participant list updates when a browser leaves. With service credentials configured, generate a question, join video from both clients, and run a JavaScript example with a known output.
+
+<DocBookmark href="https://github.com/trishit78/p2p-program/tree/624eca0" title="Code Together source on GitHub" description="Frontend, server, and demo at the revision used for these notes." />

@@ -1,0 +1,101 @@
+---
+status: draft
+updated: "2026-12-21"
+---
+
+## Project overview
+
+SkyBroker is a flight search and reservation demo. A traveler can browse available flights, sign in, reserve seats, and complete a simulated checkout. The project separates flight inventory from booking records and moves confirmation email to a background worker.
+
+<DocImage src="/flights.png" alt="SkyBroker flight search page with origin, destination, and departure fields" width={985} height={579} wide caption="The flight search page is the entry point for browsing inventory and creating a reservation." />
+
+## System architecture
+
+<DocImage src="/skybroker/architecture.png" alt="SkyBroker architecture showing the Next.js client, the API gateway, separate flights and booking services with MySQL, and the Redis queue, email worker, and Prometheus scraper" width={2240} height={1500} wide caption="Seat updates go to the flights service. The booking service publishes confirmation email jobs, and Prometheus scrapes the flights and booking services." />
+
+<a href="/skybroker/architecture.excalidraw" download="skybroker-architecture.excalidraw">Download the editable Excalidraw file</a> · [Open the full-size diagram](/skybroker/architecture.png)
+
+| Component | Local port | Responsibility |
+| --- | --- | --- |
+| [Frontend](https://github.com/trishit78/flights/tree/d12204a/frontend) | 3102 in this walkthrough | Next.js routes for search, sign-in, seat selection, and checkout. |
+| [API gateway](https://github.com/trishit78/flights/tree/d12204a/api%20gateway) | 5000 | Express service for account and JWT flows. Proxies flight requests and authenticates booking requests. Owns users and roles in MySQL. |
+| [Flights service](https://github.com/trishit78/flights/tree/d12204a/flights%20service) | 3500 | Owns cities, airports, aircraft, seat definitions, flights, and available seat counts. |
+| [Booking service](https://github.com/trishit78/flights/tree/d12204a/flights%20booking%20service) | 4000 | Owns reservation records, total cost, and status. Requests inventory changes and produces mail jobs. |
+| [Notification service](https://github.com/trishit78/flights/tree/d12204a/notification%20service) | 8000 | Consumes mail jobs from BullMQ and renders Handlebars templates for Nodemailer. |
+| [Monitoring](https://github.com/trishit78/flights/blob/d12204a/MONITORING.md) | 9090 for Prometheus | Prometheus scrapes `/metrics` on the flights and booking services. The monitoring guide describes Grafana setup. |
+
+## Booking lifecycle
+
+<SystemDiagram project="skybroker" wide />
+
+1. **Search for a flight.** The browser requests flight inventory through the gateway. The flights service queries MySQL via Prisma.
+2. **Create a reservation.** The booking service reads current price and availability from the flights service, calculates the total, and creates an `INITIATED` reservation in its own database.
+3. **Reserve seats.** The booking service asks the flights service to decrement the available seat count. The inventory change and the booking row are written in separate service transactions.
+4. **Confirm checkout.** The booking endpoint checks the booking amount and user, then changes the status to `BOOKED`. The checkout screen simulates payment.
+5. **Queue an email.** The booking service fetches the customer's contact details from the gateway and publishes a job to the Redis-backed `queue-mailer` queue. The worker renders the template and sends the email.
+6. **Release stale holds.** The booking service schedules a sweep every 30 minutes for active reservations older than 10 minutes. Cancellation restores seat inventory and updates booking status.
+
+### Data and monitoring
+
+The gateway stores users and roles, the flights service stores inventory and catalog data, and the booking service stores reservation state. A booking references a user and flight by ID across those database boundaries. BullMQ holds email jobs in Redis. The booking service exposes Bull Board at `/ui`, and the flights and booking services publish request metrics on `/metrics`.
+
+### Current checkout behavior
+
+- Checkout changes reservation state and issues a notification request. The current source implements a demo payment flow and stores no processor charge.
+- The booking flow writes the reservation and changes inventory over HTTP. The two writes do not share a transaction.
+- The frontend checkout timer shows five minutes. The server's scheduled cleanup uses its own age threshold and sweep interval, so the timer and inventory release can occur at different times.
+
+[Booking service implementation](https://github.com/trishit78/flights/blob/d12204a/flights%20booking%20service/src/service/booking.service.ts) · [Reservation cleanup schedule](https://github.com/trishit78/flights/blob/d12204a/flights%20booking%20service/src/utils/cronJob.ts)
+
+## API reference
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/v1/signup` and `POST /api/v1/signin` | Create an account or get a JWT at the gateway. |
+| `GET /flightsService/api/v1/flight` | List or filter inventory through the gateway. |
+| `GET /flightsService/api/v1/flight/:id` | Read a flight's details. |
+| `POST /bookingService/api/v1/booking` | Create a reservation for a flight and a seat count using a bearer token. |
+| `POST /bookingService/api/v1/booking/payments` | Confirm the demo checkout using a booking ID and total. |
+| `PATCH /api/v1/flight/:id/seats` | Apply an inventory change directly at the flights service. |
+| `GET /metrics` | Read Prometheus metrics directly from the flights or booking service. |
+
+## Run SkyBroker locally
+
+<DocToggle title="Dependencies, environment files, and startup commands">
+
+Use Node.js 22.12 or a newer 22.x release, npm, MySQL, and Redis. Create three MySQL databases for accounts, flight inventory, and booking records.
+
+```bash
+git clone https://github.com/trishit78/flights.git
+cd flights
+git checkout d12204a
+for service in "api gateway" "flights service" "flights booking service" "notification service" frontend; do
+  (cd "$service" && npm install) || break
+done
+```
+
+| Directory | Environment settings |
+| --- | --- |
+| `api gateway` | `PORT=5000`, `JWT_SECRET=<local-secret>`, `FLIGHT_SERVICE=http://localhost:3500`, `BOOKING_SERVICE=http://localhost:4000`, `DATABASE_URL=<MySQL URL for accounts>` |
+| `flights service` | `PORT=3500`, `DATABASE_URL=<MySQL URL for inventory>` |
+| `flights booking service` | `PORT=4000`, `JWT_SECRET=<same-local-secret>`, `FLIGHT_SERVICE=http://localhost:3500`, `API_GATEWAY=http://localhost:5000`, `DATABASE_URL=<MySQL URL for bookings>`, `REDIS_HOST=127.0.0.1`, `REDIS_PORT=6379` |
+| `notification service` | `PORT=8000`, the same Redis host and port, plus `MAIL_USER` and `MAIL_PASS` for sending test email. |
+
+Store the settings in a `.env` file per backend service. In each of the gateway, flights, and booking directories, generate the Prisma client and apply the checked-in migrations.
+
+```bash
+npx prisma generate --config src/prisma.config.ts
+npx prisma migrate deploy --config src/prisma.config.ts
+```
+
+In the gateway, seed the roles with `npx prisma db seed --config src/prisma.config.ts`, then run `npm run build && npm start`. Run `npm start` in each of the flights, booking, and notification directories. In the frontend, run `npm run dev -- --port 3102` and open `http://localhost:3102`.
+
+For monitoring, set the targets in `prometheus.yml` to reachable service addresses, then run `docker compose up -d`. If the services run on the same Mac as Docker Desktop, use `host.docker.internal:3500` and `host.docker.internal:4000` as the targets. The checked-in Compose file launches Prometheus.
+
+</DocToggle>
+
+### Smoke test
+
+Create two cities with their airports, an aircraft, and a flight using the inventory routes or Prisma. Sign in and search for that flight. Reserve one seat and verify the available count decreases by one. Complete demo checkout and verify the booking becomes `BOOKED`. Check Bull Board for the confirmation job and, with mail credentials configured, the worker log for delivery.
+
+<DocBookmark href="https://github.com/trishit78/flights/tree/d12204a" title="SkyBroker source on GitHub" description="The service code, Prisma schemas, API reference, and monitoring guide." />

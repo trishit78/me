@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ArrowsLeftRight, ChartLineUp, Code, FileCode, FileText, GitBranch, MapPin, PaperPlaneTilt, Queue } from "@phosphor-icons/react/dist/ssr";
+import { ArrowsLeftRight, Code, Database, FileCode, FileText, GitBranch, MapPin, PaperPlaneTilt, Queue } from "@phosphor-icons/react/dist/ssr";
 import type { Cover } from "@/data/content";
 
 const glyphs = {
@@ -8,7 +8,7 @@ const glyphs = {
   flight: PaperPlaneTilt,
   ride: MapPin,
   workflow: GitBranch,
-  exchange: ChartLineUp,
+  storage: Database,
   api: ArrowsLeftRight,
 };
 
@@ -36,5 +36,5 @@ export function Tags({ items }: { items: string[] }) {
 }
 
 export function DocumentLink({ href, children = "Read notes" }: { href: string; children?: React.ReactNode }) {
-  return <a href={href} className="inline-link"><FileText size={15} /> {children}</a>;
+  return <a href={href} className="inline-link project-document-link"><FileText size={15} /> {children}</a>;
 }
